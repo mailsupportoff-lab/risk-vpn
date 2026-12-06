@@ -1,0 +1,1618 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Risk VPN</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Unbounded:wght@300;400;600;700;800&display=swap');
+@font-face {
+  font-family: 'Unbounded';
+  src: url('Unbounded-VariableFont_wght.ttf') format('truetype');
+  font-weight: 200 900;
+  font-display: swap;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  font-family: 'Unbounded', sans-serif !important;
+}
+html, body { height: 100%; overflow: hidden; }
+
+:root {
+  --text: #FFFFFF;
+  --text-mut: rgba(255,255,255,.65);
+  --page-bg: #030305;
+  --accent: #38BDF8;
+  --accent2: #3B82F6;
+  --accent3: #A855F7;
+  --grad: linear-gradient(135deg, #38BDF8 0%, #3B82F6 50%, #8B5CF6 100%);
+  --radius: 20px;
+  --transition: .4s cubic-bezier(.22,1,.36,1);
+}
+body.adaptive-dark-text {
+  --text: #090C15;
+  --text-mut: rgba(9,12,21,.7);
+  --page-bg: #F1F5F9;
+}
+body {
+  background: var(--page-bg);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  transition: background var(--transition), color .35s ease;
+  position: relative;
+  font-weight: 500;
+  letter-spacing: -.25px;
+  will-change: background, color;
+  transform: translateZ(0);
+}
+#custom-wallpaper {
+  position: fixed; inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  z-index: -2;
+  display: none;
+  opacity: 1;
+  will-change: opacity, filter, transform;
+  filter: blur(6px);
+  transform: scale(1.04);
+}
+#custom-wallpaper.active { display: block; }
+
+/* Spheres background */
+.sphere-layer { position: fixed; inset: 0; pointer-events: none; z-index: -1; overflow: hidden; }
+.sphere { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .5; animation: float 24s infinite ease-in-out; will-change: transform; transform: translateZ(0); }
+.sphere-1 { width: 380px; height: 380px; background: radial-gradient(circle, #0A1D42 0%, #1D4ED8 60%, transparent 100%); top: -140px; left: -140px; }
+.sphere-2 { width: 460px; height: 460px; background: radial-gradient(circle, #1B0D36 0%, #8B5CF6 60%, transparent 100%); bottom: -180px; right: -160px; animation-delay: -8s; }
+.sphere-3 { width: 300px; height: 300px; background: radial-gradient(circle, #0A1D42 0%, #3B82F6 60%, transparent 100%); top: 40%; left: 60%; animation-delay: -15s; opacity: .35; }
+@keyframes float {
+  0%, 100% { transform: translate(0, 0) scale(1) translateZ(0); }
+  33% { transform: translate(40px, -60px) scale(1.1) translateZ(0); }
+  66% { transform: translate(-50px, 40px) scale(.95) translateZ(0); }
+}
+
+/* LIQUID LENS — мягкое преломление */
+.liquid-lens {
+  position: relative;
+  background: transparent !important;
+  backdrop-filter: url(#liquid-refraction) brightness(1.08) contrast(1.06) saturate(115%);
+  -webkit-backdrop-filter: url(#liquid-refraction) brightness(1.08) contrast(1.06) saturate(115%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  will-change: transform;
+  transform: translateZ(0);
+  box-sizing: border-box;
+}
+.liquid-lens > * { position: relative; z-index: 2; }
+body.adaptive-dark-text .liquid-lens {
+  border-color: rgba(0, 0, 0, 0.12);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.15);
+}
+
+/* SOLID MODE (Liquid Glass OFF) */
+body.solid-mode .liquid-lens {
+  background: #090A0F !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid #1E2230 !important;
+  box-shadow: 0 4px 16px rgba(0,0,0,.5) !important;
+  color: #FFFFFF !important;
+}
+body.solid-mode { --text: #FFFFFF; --text-mut: rgba(255,255,255,.6); --page-bg: #030305; }
+body.solid-mode.adaptive-dark-text .liquid-lens {
+  background: #FFFFFF !important;
+  border: 1px solid #E2E8F0 !important;
+  box-shadow: 0 4px 16px rgba(15,23,42,.12) !important;
+  color: #090C15 !important;
+}
+body.solid-mode.adaptive-dark-text { --text: #090C15; --text-mut: rgba(9,12,21,.65); --page-bg: #F1F5F9; }
+
+/* Fallback */
+@supports not (backdrop-filter: url(#liquid-refraction)) {
+  .liquid-lens {
+    background: rgba(255, 255, 255, 0.02) !important;
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+  }
+}
+
+/* Нижняя стеклянная шторка с прогрессивным блюром */
+.bottom-glass-fade {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  height: 105px;
+  z-index: 15;
+  pointer-events: none;
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  background: linear-gradient(to top, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 60%, transparent 100%);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 1) 45%, rgba(0, 0, 0, 0) 100%);
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 1) 45%, rgba(0, 0, 0, 0) 100%);
+}
+body.adaptive-dark-text .bottom-glass-fade {
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.10) 0%, rgba(0, 0, 0, 0.02) 60%, transparent 100%);
+}
+body.solid-mode .bottom-glass-fade {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: linear-gradient(to top, var(--page-bg) 0%, transparent 100%);
+}
+
+/* Preloader */
+#preloader {
+  position: fixed; inset: 0;
+  background: #030305;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: opacity .65s cubic-bezier(.22,1,.36,1), transform .65s cubic-bezier(.22,1,.36,1), visibility .65s;
+  will-change: opacity, transform;
+}
+#preloader.hidden { opacity: 0; transform: scale(1.04); visibility: hidden; }
+.preloader-logo {
+  width: 104px; height: 104px;
+  object-fit: contain;
+  border-radius: 22px;
+  animation: logoReveal .7s cubic-bezier(.22,1,.36,1) forwards, logoGlow 2.5s ease-in-out infinite .7s;
+  filter: blur(8px);
+  transform: scale(.92);
+  opacity: 0;
+  will-change: filter, transform, opacity;
+}
+@keyframes logoReveal {
+  0% { filter: blur(8px); transform: scale(.92); opacity: 0; }
+  100% { filter: blur(0); transform: scale(1); opacity: 1; }
+}
+@keyframes logoGlow {
+  0%, 100% { filter: drop-shadow(0 0 22px rgba(56, 189, 248, 0.55)) drop-shadow(0 0 40px rgba(139, 92, 246, 0.35)); }
+  50% { filter: drop-shadow(0 0 28px rgba(56, 189, 248, 0.75)) drop-shadow(0 0 52px rgba(139, 92, 246, 0.5)); }
+}
+.preloader-progress {
+  width: 120px; height: 2px;
+  background: rgba(255,255,255,.1);
+  border-radius: 2px;
+  margin-top: 24px;
+  overflow: hidden;
+  position: relative;
+}
+.preloader-progress::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  height: 100%; width: 0%;
+  background: linear-gradient(90deg, #CBD5E1, #38BDF8, #8B5CF6);
+  border-radius: 2px;
+  animation: progressFill 1.4s cubic-bezier(.22,1,.36,1) forwards;
+}
+@keyframes progressFill { 0% { width: 0%; } 100% { width: 100%; } }
+
+/* Header */
+header {
+  position: relative; z-index: 10;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 14px 16px;
+  gap: 12px;
+  box-sizing: border-box;
+}
+.avatar-btn {
+  width: 38px; height: 38px;
+  border-radius: 50%;
+  background: var(--grad);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 800; color: #fff;
+  cursor: pointer;
+  overflow: hidden;
+  border: 2px solid rgba(255,255,255,.35);
+  box-shadow: 0 0 0 1px rgba(56,189,248,.35), 0 4px 14px rgba(56,189,248,.4);
+  transition: transform .25s cubic-bezier(.34,1.85,.64,1);
+  flex-shrink: 0;
+  will-change: transform;
+  transform: translateZ(0);
+  position: relative;
+}
+.avatar-btn:active { transform: scale(.9) translateZ(0); }
+.avatar-btn img { width: 100%; height: 100%; object-fit: cover; }
+.status-badge {
+  padding: 7px 14px;
+  font-size: 10px; font-weight: 700; letter-spacing: .5px;
+  color: #fff;
+  background: var(--grad);
+  border: 1px solid rgba(255,255,255,.3);
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 4px 14px rgba(56,189,248,.4);
+  transition: transform .25s cubic-bezier(.34,1.85,.64,1);
+  will-change: transform;
+  transform: translateZ(0);
+  position: relative;
+  flex-shrink: 0;
+}
+.status-badge:active { transform: scale(.9) translateZ(0); }
+.status-badge.expired {
+  background: linear-gradient(135deg, #EF4444, #DC2626);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 4px 14px rgba(239,68,68,.4);
+}
+
+main {
+  position: relative; z-index: 5; flex: 1; overflow-y: auto;
+  padding: 4px 16px 110px;
+  scrollbar-width: none;
+  box-sizing: border-box;
+}
+main::-webkit-scrollbar { display: none; }
+
+.page { display: none; flex-direction: column; gap: 12px; box-sizing: border-box; }
+.page.active {
+  display: flex;
+  animation: pageIn .38s cubic-bezier(.22,1,.36,1);
+}
+@keyframes pageIn {
+  from { opacity: 0; transform: translateY(8px) translateZ(0); }
+  to { opacity: 1; transform: translateY(0) translateZ(0); }
+}
+.section-label {
+  font-size: 10px; font-weight: 700; letter-spacing: 1.6px;
+  color: var(--text-mut);
+  text-transform: uppercase;
+  margin-bottom: -4px;
+  padding-left: 4px;
+  transition: color 0.25s ease;
+}
+
+/* Slider */
+.slider-wrap { position: relative; border-radius: 18px; overflow: hidden; box-sizing: border-box; }
+.slider {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  border-radius: 18px;
+}
+.slider::-webkit-scrollbar { display: none; }
+.slide {
+  flex: 0 0 100%;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #0A0D18;
+  position: relative;
+  cursor: pointer;
+}
+.slide img { width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; -webkit-user-drag: none; }
+.slider-dots {
+  position: absolute;
+  bottom: 10px; left: 0; right: 0;
+  display: flex; justify-content: center; gap: 6px;
+  z-index: 3; pointer-events: none;
+}
+.slider-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: rgba(255,255,255,.45);
+  transition: background .3s, width .3s;
+}
+.slider-dot.active {
+  background: #38BDF8; width: 18px; border-radius: 3px;
+  box-shadow: 0 0 10px rgba(56,189,248,.85);
+}
+
+/* Status card */
+.status-card { padding: 20px; box-sizing: border-box; }
+.status-top { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; box-sizing: border-box; }
+.days-ring {
+  width: 84px; height: 84px; border-radius: 50%;
+  border: 3px solid rgba(56,189,248,.45);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  flex-shrink: 0; background: rgba(0,0,0,.25);
+  box-shadow: inset 0 0 22px rgba(56,189,248,.22), 0 0 24px rgba(56,189,248,.2);
+  box-sizing: border-box;
+}
+.expired-sub .days-ring { border-color: rgba(248,113,113,.45); box-shadow: inset 0 0 22px rgba(239,68,68,.22); }
+.days-num { font-size: 26px; font-weight: 800; line-height: 1; letter-spacing: -1px; transition: color 0.25s ease; }
+.days-word { font-size: 10px; color: var(--text-mut); margin-top: 3px; transition: color 0.25s ease; }
+.status-badge-inner {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: 999px;
+  font-size: 10px; font-weight: 700;
+  background: rgba(56,189,248,.2); color: var(--accent);
+  margin-bottom: 7px;
+  transition: color 0.25s ease;
+}
+.expired-sub .status-badge-inner { background: rgba(239,68,68,.2); color: #FCA5A5; }
+.status-title { font-size: 19px; font-weight: 800; letter-spacing: -.4px; transition: color 0.25s ease; }
+.status-desc { font-size: 11.5px; color: var(--text-mut); margin-top: 4px; line-height: 1.45; transition: color 0.25s ease; }
+
+/* Buttons */
+.btn {
+  width: 100%;
+  padding: 14px 20px;
+  font-size: 13px; font-weight: 600;
+  color: var(--text);
+  display: flex; align-items: center; justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  border: none;
+  outline: none;
+  transition: color 0.25s ease;
+  box-sizing: border-box;
+  position: relative;
+}
+.btn.glow { color: #fff; }
+.btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+.btn-sm { padding: 12px 14px; font-size: 11.5px; }
+
+/* Sub box */
+.sub-box { padding: 16px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; }
+.sub-input-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: transparent !important;
+  border: 1px solid rgba(255,255,255,.2);
+  padding: 11px 13px;
+  border-radius: 14px;
+  box-sizing: border-box;
+  position: relative;
+}
+.sub-url {
+  font-family: ui-monospace, 'SF Mono', monospace !important;
+  font-size: 11.5px;
+  color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  opacity: .9; letter-spacing: 0;
+  transition: color 0.25s ease;
+}
+.qr-btn {
+  background: transparent !important;
+  border: 1px solid rgba(255,255,255,.25);
+  color: var(--text);
+  padding: 7px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; cursor: pointer;
+  transition: transform .2s, color 0.25s ease;
+  box-sizing: border-box;
+  position: relative;
+}
+.qr-btn:active { transform: scale(.9); }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; box-sizing: border-box; }
+
+/* Quick tile */
+.quick-tile {
+  padding: 16px;
+  display: flex; align-items: center; gap: 11px;
+  font-size: 12.5px; font-weight: 700;
+  cursor: pointer;
+  transition: color 0.25s ease;
+  box-sizing: border-box;
+  position: relative;
+}
+.tile-ico {
+  width: 34px; height: 34px; border-radius: 11px;
+  background: transparent !important;
+  border: 1px solid rgba(255,255,255,.25);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--accent); flex-shrink: 0;
+  transition: color 0.25s ease;
+  box-sizing: border-box;
+}
+
+/* Tariffs */
+.tariff-card { padding: 18px; box-sizing: border-box; }
+.total-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 0 14px;
+  border-bottom: 1px solid rgba(255,255,255,.15);
+  margin-bottom: 14px;
+  box-sizing: border-box;
+}
+.total-label { font-size: 13px; color: var(--text-mut); transition: color 0.25s ease; }
+.total-price {
+  font-size: 26px; font-weight: 800;
+  background: var(--grad);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  letter-spacing: -1px;
+}
+.period-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; box-sizing: border-box; }
+.period-btn {
+  padding: 13px 10px;
+  border-radius: 14px;
+  color: var(--text);
+  cursor: pointer;
+  text-align: center;
+  position: relative;
+  border: 1px solid rgba(255,255,255,.2);
+  background: transparent !important;
+  transition: border-color .2s, background .2s, color 0.25s ease;
+  will-change: transform;
+  transform: translateZ(0);
+  box-sizing: border-box;
+}
+.period-btn.selected {
+  border-color: var(--accent);
+  background: transparent !important;
+  box-shadow: 0 0 0 1px var(--accent), 0 0 20px rgba(56,189,248,.25);
+}
+.period-dur { font-size: 12.5px; font-weight: 700; transition: color 0.25s ease; }
+.period-price { font-size: 11px; color: var(--text-mut); margin-top: 3px; transition: color 0.25s ease; }
+.period-badge {
+  position: absolute; top: -7px; right: -4px;
+  padding: 2px 7px; font-size: 9px; font-weight: 800;
+  background: var(--grad); color: #fff; border-radius: 6px;
+  box-shadow: 0 2px 10px rgba(99,102,241,.5);
+}
+.devices-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(255,255,255,.15);
+  box-sizing: border-box;
+}
+.devices-label { font-size: 12.5px; font-weight: 600; transition: color 0.25s ease; }
+.devices-ctrl { display: flex; align-items: center; gap: 12px; box-sizing: border-box; }
+.dev-btn {
+  width: 32px; height: 32px; border-radius: 10px;
+  background: transparent !important;
+  border: 1px solid rgba(255,255,255,.2);
+  color: var(--text);
+  font-size: 16px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  transition: transform .2s, color 0.25s ease;
+  box-sizing: border-box;
+}
+.dev-count { font-size: 15px; font-weight: 700; min-width: 20px; text-align: center; transition: color 0.25s ease; }
+.promo-row { display: flex; gap: 8px; padding: 12px 0; box-sizing: border-box; }
+.promo-input {
+  flex: 1; padding: 11px 13px;
+  background: transparent !important;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 14px;
+  color: var(--text); font-size: 12.5px; outline: none;
+  transition: color 0.25s ease;
+  box-sizing: border-box;
+}
+.promo-input::placeholder { color: var(--text-mut); transition: color 0.25s ease; }
+.promo-apply {
+  padding: 11px 16px;
+  background: transparent !important;
+  border: 1px solid rgba(255,255,255,.25);
+  border-radius: 14px;
+  color: var(--accent);
+  font-size: 11.5px; font-weight: 700;
+  cursor: pointer;
+  transition: transform .2s, color 0.25s ease;
+  box-sizing: border-box;
+}
+
+/* Setup */
+.os-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; box-sizing: border-box; }
+.os-btn {
+  padding: 15px 10px;
+  border-radius: 14px;
+  color: var(--text);
+  cursor: pointer;
+  text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+  font-size: 12px; font-weight: 600;
+  border: 1px solid rgba(255,255,255,.2);
+  background: transparent !important;
+  transition: border-color .2s, color 0.25s ease;
+  will-change: transform;
+  transform: translateZ(0);
+  box-sizing: border-box;
+}
+.os-btn.selected {
+  border-color: var(--accent);
+  background: transparent !important;
+  box-shadow: 0 0 0 1px var(--accent), 0 0 20px rgba(56,189,248,.25);
+}
+.app-grid { display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; }
+.app-btn {
+  padding: 14px 16px;
+  border-radius: 14px;
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  border: 1px solid rgba(255,255,255,.2);
+  background: transparent !important;
+  transition: border-color .2s, color 0.25s ease;
+  will-change: transform;
+  transform: translateZ(0);
+  box-sizing: border-box;
+}
+.app-btn.selected {
+  border-color: var(--accent);
+  background: transparent !important;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.app-btn > div:first-child {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  flex: 1;
+  min-width: 0;
+}
+.app-btn > svg { flex-shrink: 0; }
+.app-name { font-size: 13px; font-weight: 700; transition: color 0.25s ease; text-align: left; }
+.app-desc { font-size: 10.5px; color: var(--text-mut); margin-top: 3px; font-weight: 400; letter-spacing: 0; transition: color 0.25s ease; text-align: left; }
+.step-box { padding: 16px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; }
+.step-num {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--grad); color: #fff;
+  font-size: 10px; font-weight: 800;
+  margin-right: 8px;
+  box-shadow: 0 2px 10px rgba(99,102,241,.5);
+}
+.step-title { font-size: 12.5px; font-weight: 700; display: flex; align-items: center; transition: color 0.25s ease; box-sizing: border-box; }
+
+/* Toggle */
+.toggle {
+  position: relative;
+  width: 46px; height: 26px;
+  background: rgba(255,255,255,.1);
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background .3s, box-shadow .3s;
+  flex-shrink: 0;
+  will-change: transform;
+  transform: translateZ(0);
+  box-sizing: border-box;
+}
+.toggle::after {
+  content: '';
+  position: absolute; top: 2px; left: 2px;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #fff, #E2E8F0);
+  box-shadow: 0 2px 6px rgba(0,0,0,.35);
+  transition: transform .35s cubic-bezier(.34,1.85,.64,1);
+  will-change: transform;
+}
+.toggle.on {
+  background: var(--grad);
+  box-shadow: 0 0 14px rgba(56,189,248,.55), inset 0 1px 2px rgba(255,255,255,.3);
+}
+.toggle.on::after { transform: translateX(20px); background: linear-gradient(135deg, #fff, #E0F2FE); }
+
+/* Settings block */
+.settings-block { padding: 16px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; }
+.setting-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 4px 0;
+  box-sizing: border-box;
+}
+.setting-label { font-size: 12.5px; font-weight: 600; letter-spacing: -.2px; transition: color 0.25s ease; }
+.setting-desc { font-size: 10.5px; color: var(--text-mut); margin-top: 2px; font-weight: 400; letter-spacing: 0; transition: color 0.25s ease; }
+.setting-row + .setting-row { border-top: 1px solid rgba(255,255,255,.15); padding-top: 12px; }
+.wallpaper-btn-row { display: flex; gap: 12px; box-sizing: border-box; }
+.wallpaper-btn-row .btn { flex: 1; padding: 11px 14px; font-size: 11.5px; }
+
+/* Bonuses */
+.balance-card { padding: 22px; text-align: center; box-sizing: border-box; }
+.balance-label { font-size: 11px; color: var(--text-mut); font-weight: 500; letter-spacing: .3px; transition: color 0.25s ease; }
+.balance-amount {
+  font-size: 36px; font-weight: 800;
+  background: var(--grad);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  margin: 10px 0 4px; letter-spacing: -1.5px;
+}
+.progress-bar {
+  height: 8px; background: rgba(255,255,255,.1);
+  border-radius: 4px; margin: 16px 0 8px; overflow: hidden;
+  transition: background 0.3s;
+  box-sizing: border-box;
+}
+.progress-fill {
+  height: 100%; background: var(--grad); border-radius: 4px;
+  transition: width .5s ease; box-shadow: 0 0 12px rgba(56,189,248,.6);
+}
+.progress-text { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--text-mut); transition: color 0.25s ease; }
+.ref-box { padding: 16px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; }
+.ref-link-row {
+  display: flex; align-items: center; gap: 8px;
+  background: transparent !important;
+  border: 1px solid rgba(255,255,255,.2);
+  padding: 11px 13px;
+  border-radius: 14px;
+  box-sizing: border-box;
+}
+.ref-link {
+  flex: 1;
+  font-family: ui-monospace, monospace !important;
+  font-size: 10.5px;
+  color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  opacity: .9; letter-spacing: 0;
+  transition: color 0.25s ease;
+}
+.stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; box-sizing: border-box; }
+.stat-card { padding: 14px; text-align: center; box-sizing: border-box; }
+.stat-val { font-size: 20px; font-weight: 800; letter-spacing: -1px; transition: color 0.25s ease; }
+.stat-lbl { font-size: 10px; color: var(--text-mut); margin-top: 3px; font-weight: 500; transition: color 0.25s ease; }
+
+/* Profile */
+.profile-card { padding: 22px; display: flex; align-items: center; gap: 16px; box-sizing: border-box; }
+.avatar {
+  width: 64px; height: 64px; border-radius: 50%;
+  background: var(--grad);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; font-weight: 800; color: #fff;
+  flex-shrink: 0; overflow: hidden;
+  box-shadow: 0 4px 20px rgba(99,102,241,.5);
+  border: 2px solid rgba(255,255,255,.2);
+  box-sizing: border-box;
+}
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.profile-name { font-size: 17px; font-weight: 800; letter-spacing: -.4px; transition: color 0.25s ease; }
+.profile-username { font-size: 11.5px; color: var(--text-mut); margin-top: 3px; font-weight: 400; transition: color 0.25s ease; }
+.profile-id-row {
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 5px; font-size: 10.5px; color: var(--text-mut);
+  transition: color 0.25s ease;
+}
+.id-copy { cursor: pointer; color: var(--accent); font-weight: 600; }
+.server-status { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 11px; color: var(--text-mut); transition: color 0.25s ease; }
+.server-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #22C55E; box-shadow: 0 0 8px #22C55E;
+  animation: pulse 2s infinite;
+}
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
+.menu-list { display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; }
+.menu-item {
+  padding: 16px;
+  border-radius: 16px;
+  display: flex; align-items: center; justify-content: space-between;
+  cursor: pointer;
+  border: 1px solid rgba(255,255,255,.2);
+  background: transparent !important;
+  transition: color 0.25s ease;
+  box-sizing: border-box;
+}
+.menu-left { display: flex; align-items: center; gap: 11px; font-size: 12.5px; font-weight: 600; transition: color 0.25s ease; }
+.menu-arrow { color: var(--text-mut); font-size: 18px; transition: color 0.25s ease; }
+
+/* NAV — Gooey Liquid Tabbar */
+nav {
+  position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+  z-index: 20;
+  background: transparent !important;
+  border: none;
+  border-radius: 999px;
+  display: flex;
+  padding: 6px;
+  gap: 2px;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  will-change: transform;
+}
+.nav-glass-container {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: transparent !important;
+  backdrop-filter: url(#liquid-refraction) brightness(1.08) contrast(1.06) saturate(115%);
+  -webkit-backdrop-filter: url(#liquid-refraction) brightness(1.08) contrast(1.06) saturate(115%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  z-index: 0;
+}
+body.adaptive-dark-text .nav-glass-container {
+  border-color: rgba(0, 0, 0, 0.12);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.15);
+}
+body.solid-mode .nav-glass-container {
+  background: #090A0F !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid #1E2230 !important;
+  box-shadow: 0 4px 16px rgba(0,0,0,.5) !important;
+}
+body.solid-mode.adaptive-dark-text .nav-glass-container {
+  background: #FFFFFF !important;
+  border: 1px solid #E2E8F0 !important;
+  box-shadow: 0 4px 16px rgba(15,23,42,.12) !important;
+}
+.nav-gooey {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  pointer-events: none;
+  overflow: hidden;
+  filter: url(#gooey-menu);
+  z-index: 1;
+}
+.nav-indicator {
+  position: absolute;
+  top: 6px; bottom: 6px;
+  left: 6px;
+  width: 48px;
+  background: transparent !important;
+  backdrop-filter: url(#liquid-refraction) brightness(1.12) contrast(1.1) saturate(130%);
+  -webkit-backdrop-filter: url(#liquid-refraction) brightness(1.12) contrast(1.1) saturate(130%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  box-shadow:
+    0 0 22px rgba(56, 189, 248, 0.55),
+    inset 0 0 12px rgba(56, 189, 248, 0.15);
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: 1;
+  will-change: transform;
+  transform: translateZ(0);
+}
+body.solid-mode .nav-gooey { display: none; }
+.nav-btn {
+  background: transparent; border: none;
+  color: var(--text-mut);
+  display: flex; align-items: center; justify-content: center;
+  width: 48px; height: 44px;
+  cursor: pointer;
+  position: relative;
+  z-index: 2;
+  transition: color .3s;
+  border-radius: 999px;
+  padding: 0;
+  will-change: transform;
+  transform: translateZ(0);
+  box-sizing: border-box;
+}
+body.solid-mode .nav-btn { color: #8B94A7; }
+body.solid-mode.adaptive-dark-text .nav-btn { color: #64748B; }
+body.solid-mode .nav-btn.active {
+  color: var(--accent);
+  background: rgba(56,189,248,.15);
+}
+.nav-btn.active {
+  color: var(--accent);
+  filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.85));
+}
+.nav-btn svg { width: 22px; height: 22px; stroke-width: 2.2; }
+
+/* Modal */
+.modal-bg {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.7);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  z-index: 60;
+  display: none;
+  align-items: flex-end;
+  box-sizing: border-box;
+}
+.modal-bg.open { display: flex; animation: modalIn .25s ease; }
+@keyframes modalIn { from { opacity: 0; } to { opacity: 1; } }
+.modal-sheet {
+  width: 100%;
+  background: var(--page-bg);
+  border-top: 1px solid rgba(56,189,248,.35);
+  border-radius: 24px 24px 0 0;
+  padding: 22px 18px 30px;
+  max-height: 85vh;
+  overflow-y: auto;
+  animation: sheetUp .4s cubic-bezier(.16,1,.3,1);
+  color: var(--text);
+  box-sizing: border-box;
+}
+@keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.modal-title { font-size: 17px; font-weight: 800; text-align: center; margin-bottom: 16px; letter-spacing: -.3px; transition: color 0.25s ease; }
+.qr-box {
+  width: 190px; height: 190px;
+  margin: 16px auto;
+  background: #fff; padding: 10px;
+  border-radius: 16px;
+  box-shadow: 0 8px 30px rgba(0,0,0,.35);
+  box-sizing: border-box;
+}
+.qr-box img { width: 100%; height: 100%; display: block; }
+.pay-method {
+  padding: 15px;
+  border-radius: 16px;
+  display: flex; align-items: center; justify-content: space-between;
+  cursor: pointer;
+  margin-bottom: 8px;
+  border: 1px solid rgba(255,255,255,.2);
+  background: transparent !important;
+  transition: color 0.25s ease;
+  box-sizing: border-box;
+}
+.pay-method.selected { border-color: var(--accent); background: transparent !important; box-shadow: 0 0 0 1px var(--accent); }
+.pay-name { font-size: 12.5px; font-weight: 700; transition: color 0.25s ease; }
+.pay-desc { font-size: 10.5px; color: var(--text-mut); margin-top: 3px; font-weight: 400; letter-spacing: 0; transition: color 0.25s ease; }
+
+/* Fixed: кнопка "Оплатить" в модалке оплаты — всегда сине-фиолетовая */
+#pay-modal #pay-confirm {
+  background: linear-gradient(135deg, #1D4ED8 0%, #3B82F6 50%, #7C3AED 100%) !important;
+  color: #FFFFFF !important;
+  border: none !important;
+  box-shadow: 0 8px 24px rgba(59,130,246,.45) !important;
+  text-shadow: 0 1px 3px rgba(0,0,0,.4) !important;
+}
+#pay-modal #pay-confirm * {
+  color: #FFFFFF !important;
+}
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 130px; left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: var(--grad); color: #fff;
+  padding: 12px 24px; border-radius: 999px;
+  font-size: 12px; font-weight: 700;
+  z-index: 100;
+  opacity: 0;
+  transition: .35s cubic-bezier(.34,1.85,.64,1);
+  pointer-events: none;
+  box-shadow: 0 10px 32px rgba(56,189,248,.55);
+  letter-spacing: -.2px;
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<!-- SVG фильтры: мягкое преломление + gooey-menu -->
+<svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true">
+  <defs>
+    <filter id="liquid-refraction" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.015" numOctaves="2" seed="3" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="8" xChannelSelector="R" yChannelSelector="G" result="refracted"/>
+      <feColorMatrix in="refracted" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="rChannel"/>
+      <feColorMatrix in="refracted" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="gChannel"/>
+      <feColorMatrix in="refracted" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="bChannel"/>
+      <feOffset in="rChannel" dx="1.2" dy="-1" result="rShifted"/>
+      <feOffset in="bChannel" dx="-1.2" dy="1" result="bShifted"/>
+      <feBlend in="rShifted" in2="gChannel" mode="screen" result="rgBlend"/>
+      <feBlend in="rgBlend" in2="bShifted" mode="screen" result="finalGlass"/>
+    </filter>
+
+    <filter id="gooey-menu">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="10" result="blur"/>
+      <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" result="goo"/>
+      <feComposite in="SourceGraphic" in2="goo" operator="atop"/>
+    </filter>
+  </defs>
+</svg>
+
+<!-- Preloader -->
+<div id="preloader">
+  <img src="logo.png" alt="Risk VPN" class="preloader-logo">
+  <div class="preloader-progress"></div>
+</div>
+
+<!-- Custom wallpaper layer -->
+<div id="custom-wallpaper"></div>
+
+<!-- Floating spheres -->
+<div class="sphere-layer">
+  <div class="sphere sphere-1"></div>
+  <div class="sphere sphere-2"></div>
+  <div class="sphere sphere-3"></div>
+</div>
+
+<header>
+  <div class="avatar-btn" id="avatar-btn" title="Профиль">?</div>
+  <div class="status-badge" id="demo-toggle">3 ДНЯ</div>
+</header>
+
+<main>
+  <!-- Главная -->
+  <div class="page active" id="page-home">
+    <div class="slider-wrap">
+      <div class="slider" id="slider">
+        <div class="slide" data-link="https://t.me/risk_vpn_news"><img src="slide1.png" alt="Telegram канал"></div>
+        <div class="slide" data-link="tariffs"><img src="slide2.png" alt="Скидки"></div>
+        <div class="slide" data-link="bonuses"><img src="slide3.png" alt="Партнёрка"></div>
+      </div>
+      <div class="slider-dots" id="slider-dots">
+        <span class="slider-dot active"></span>
+        <span class="slider-dot"></span>
+        <span class="slider-dot"></span>
+      </div>
+    </div>
+
+    <div class="liquid-lens status-card active-sub" id="sub-card">
+      <div class="status-top">
+        <div class="days-ring">
+          <div class="days-num" id="days-val">3</div>
+          <div class="days-word" id="days-lbl">дня</div>
+        </div>
+        <div>
+          <div class="status-badge-inner" id="sub-badge">● Подписка активна</div>
+          <div class="status-title" id="sub-title">Доступ открыт</div>
+          <div class="status-desc" id="sub-desc">VLESS Reality • Амстердам NL</div>
+        </div>
+      </div>
+      <button class="liquid-lens btn glow" id="main-cta">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        <span id="main-cta-text">Подключить в Happ</span>
+      </button>
+    </div>
+
+    <div class="section-label">Личный ключ</div>
+    <div class="liquid-lens sub-box">
+      <div class="sub-input-row">
+        <div class="sub-url" id="home-sub-url">risk-vpn.ru</div>
+        <button class="qr-btn" id="qr-btn" aria-label="QR">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+        </button>
+      </div>
+      <div class="grid-2">
+        <button class="liquid-lens btn btn-sm" id="copy-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span>Скопировать</span>
+        </button>
+        <button class="liquid-lens btn btn-sm" id="open-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          Открыть
+        </button>
+      </div>
+    </div>
+
+    <div class="section-label">Быстрые действия</div>
+    <div class="grid-2">
+      <div class="liquid-lens quick-tile" id="incy-tile">
+        <div class="tile-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
+        <span>Открыть INCY</span>
+      </div>
+      <div class="liquid-lens quick-tile" id="support-tile">
+        <div class="tile-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+        <span>Агент 24/7</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Тарифы -->
+  <div class="page" id="page-tariffs">
+    <div class="liquid-lens tariff-card">
+      <div class="total-row">
+        <span class="total-label">Итого к оплате</span>
+        <span class="total-price" id="total-price">149 ₽</span>
+      </div>
+      <div class="section-label" style="margin-bottom:8px;">Период</div>
+      <div class="period-grid" id="period-grid">
+        <button class="period-btn selected" data-months="1" data-price="149"><div class="period-dur">1 месяц</div><div class="period-price">149 ₽</div></button>
+        <button class="period-btn" data-months="3" data-price="399"><div class="period-badge">-11%</div><div class="period-dur">3 месяца</div><div class="period-price">399 ₽</div></button>
+        <button class="period-btn" data-months="6" data-price="699"><div class="period-badge">-22%</div><div class="period-dur">6 месяцев</div><div class="period-price">699 ₽</div></button>
+        <button class="period-btn" data-months="12" data-price="1190"><div class="period-badge">-33%</div><div class="period-dur">12 месяцев</div><div class="period-price">1190 ₽</div></button>
+      </div>
+      <div class="devices-row">
+        <span class="devices-label">Устройства</span>
+        <div class="devices-ctrl">
+          <button class="dev-btn" id="dev-minus">−</button>
+          <span class="dev-count" id="dev-count">1</span>
+          <button class="dev-btn" id="dev-plus">+</button>
+        </div>
+      </div>
+      <div class="promo-row">
+        <input class="promo-input" id="promo-input" placeholder="Промокод" maxlength="20">
+        <button class="promo-apply" id="promo-apply">Применить</button>
+      </div>
+      <button class="liquid-lens btn glow" id="pay-btn" style="margin-top:6px;">Оплатить</button>
+    </div>
+  </div>
+
+  <!-- Подключение -->
+  <div class="page" id="page-setup">
+    <div class="section-label">Шаг 1 — ОС</div>
+    <div class="os-grid" id="os-grid">
+      <button class="liquid-lens os-btn selected" data-os="ios"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12" y2="18.01"/></svg><span>iOS</span></button>
+      <button class="liquid-lens os-btn" data-os="android"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12" y2="18.01"/></svg><span>Android</span></button>
+      <button class="liquid-lens os-btn" data-os="windows"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="4" width="20" height="14" rx="1"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/></svg><span>Windows</span></button>
+      <button class="liquid-lens os-btn" data-os="macos"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="4" width="20" height="14" rx="1"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/></svg><span>macOS</span></button>
+    </div>
+
+    <div class="section-label">Шаг 2 — Клиент</div>
+    <div class="app-grid" id="app-grid">
+      <button class="liquid-lens app-btn selected" data-app="happ"><div><div class="app-name">Happ</div><div class="app-desc">Рекомендуется для iOS / Android</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></button>
+      <button class="liquid-lens app-btn" data-app="incy"><div><div class="app-name">INCY</div><div class="app-desc">Лёгкий клиент для всех ОС</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></button>
+      <button class="liquid-lens app-btn" data-app="hiddify"><div><div class="app-name">Hiddify</div><div class="app-desc">Мультипротокольный клиент</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></button>
+    </div>
+
+    <div class="liquid-lens step-box">
+      <div class="step-title"><span class="step-num">1</span> Скачайте приложение</div>
+      <button class="liquid-lens btn" id="download-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Скачать
+      </button>
+    </div>
+    <div class="liquid-lens step-box">
+      <div class="step-title"><span class="step-num">2</span> Импортируйте ключ</div>
+      <button class="liquid-lens btn glow" id="import-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        Импортировать
+      </button>
+    </div>
+  </div>
+
+  <!-- Бонусы -->
+  <div class="page" id="page-bonuses">
+    <div class="stats-grid">
+      <div class="liquid-lens stat-card"><div class="stat-val" id="stat-invited">0</div><div class="stat-lbl">Приглашено</div></div>
+      <div class="liquid-lens stat-card"><div class="stat-val" id="stat-earned">0 ₽</div><div class="stat-lbl">Заработано</div></div>
+    </div>
+    <div class="liquid-lens balance-card">
+      <div class="balance-label">Реферальный баланс</div>
+      <div class="balance-amount" id="ref-balance">0 ₽</div>
+      <div class="balance-label">Доступно для вывода</div>
+      <div class="progress-bar"><div class="progress-fill" id="ref-progress" style="width:0%"></div></div>
+      <div class="progress-text"><span id="ref-current">0 ₽</span><span>1000 ₽</span></div>
+      <button class="liquid-lens btn glow" id="withdraw-btn" style="margin-top:14px;">Вывести средства</button>
+    </div>
+    <div class="section-label">Ваша реферальная ссылка</div>
+    <div class="liquid-lens ref-box">
+      <div class="ref-link-row">
+        <div class="ref-link" id="ref-link">https://t.me/risk_net_bot?start=ref_...</div>
+      </div>
+      <div class="grid-2">
+        <button class="liquid-lens btn btn-sm" id="copy-ref-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span>Копировать</span>
+        </button>
+        <button class="liquid-lens btn btn-sm" id="share-ref-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A3 3 0 1 0 15 5a3 3 0 0 0 3 3z"/><path d="M6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          Отправить
+        </button>
+      </div>
+      <div style="font-size:10.5px; color:var(--text-mut); text-align:center; letter-spacing:0; transition: color 0.25s ease;">За каждого друга — 30% от первого платежа</div>
+    </div>
+  </div>
+
+  <!-- Профиль -->
+  <div class="page" id="page-profile">
+    <div class="liquid-lens profile-card">
+      <div class="avatar" id="profile-avatar">?</div>
+      <div>
+        <div class="profile-name" id="profile-name">Пользователь</div>
+        <div class="profile-username" id="profile-username">@username</div>
+        <div class="profile-id-row">
+          <span>ID:</span> <span id="profile-id">0</span>
+          <span class="id-copy" id="copy-id-btn">Копировать</span>
+        </div>
+        <div class="server-status">
+          <span class="server-dot"></span>
+          <span>Сервер Амстердам NL • Online</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-label">Оформление и обои</div>
+    <div class="liquid-lens settings-block">
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Свои обои</div>
+          <div class="setting-desc">Загрузите картинку из галереи</div>
+        </div>
+      </div>
+      <div class="wallpaper-btn-row">
+        <button class="liquid-lens btn" id="upload-bg-btn">Выбрать</button>
+        <button class="liquid-lens btn" id="reset-bg-btn">Сбросить</button>
+      </div>
+      <input type="file" id="bg-upload" accept="image/*" style="display:none">
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Тёмный текст</div>
+          <div class="setting-desc">Для светлых обоев</div>
+        </div>
+        <div class="toggle" id="text-color-toggle"></div>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Liquid Glass</div>
+          <div class="setting-desc">Желе-анимация кнопок</div>
+        </div>
+        <div class="toggle on" id="glass-toggle"></div>
+      </div>
+    </div>
+
+    <div class="section-label">Поддержка</div>
+    <div class="menu-list">
+      <div class="liquid-lens menu-item" id="menu-renew">
+        <div class="menu-left"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Продлить подписку</div>
+        <span class="menu-arrow">›</span>
+      </div>
+      <div class="liquid-lens menu-item" id="menu-support">
+        <div class="menu-left"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Поддержка</div>
+        <span class="menu-arrow">›</span>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Нижняя стеклянная шторка с прогрессивным блюром -->
+<div class="bottom-glass-fade"></div>
+
+<nav>
+  <div class="nav-glass-container"></div>
+  <div class="nav-gooey">
+    <div class="nav-indicator" id="nav-indicator"></div>
+  </div>
+  <button class="nav-btn active" data-page="home" aria-label="Главная">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+  </button>
+  <button class="nav-btn" data-page="tariffs" aria-label="Тарифы">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+  </button>
+  <button class="nav-btn" data-page="setup" aria-label="Подключение">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.64 1.64 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.64 1.64 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.64 1.64 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.64 1.64 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.64 1.64 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.64 1.64 0 0 0-1.51 1z"/></svg>
+  </button>
+  <button class="nav-btn" data-page="bonuses" aria-label="Бонусы">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
+  </button>
+  <button class="nav-btn" data-page="profile" aria-label="Профиль">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+  </button>
+</nav>
+
+<!-- QR модалка -->
+<div class="modal-bg" id="qr-modal">
+  <div class="modal-sheet">
+    <div class="modal-title">QR-код подписки</div>
+    <div class="qr-box"><img id="qr-img" src="" alt="QR"></div>
+    <button class="liquid-lens btn" id="qr-close" style="width:100%;">Закрыть</button>
+  </div>
+</div>
+
+<!-- Оплата модалка -->
+<div class="modal-bg" id="pay-modal">
+  <div class="modal-sheet">
+    <div class="modal-title">Способ оплаты</div>
+    <div id="pay-methods">
+      <div class="pay-method selected" data-method="sbp"><div><div class="pay-name">СБП / Карта РФ</div><div class="pay-desc">Банковская карта или СБП</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+      <div class="pay-method" data-method="stars"><div><div class="pay-name">Telegram Stars</div><div class="pay-desc">Оплата звёздами Telegram</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+      <div class="pay-method" data-method="crypto"><div><div class="pay-name">CryptoBot / TON</div><div class="pay-desc">Криптовалюта через CryptoBot</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+    </div>
+    <button class="liquid-lens btn glow" id="pay-confirm" style="width:100%;margin-top:14px;">Оплатить</button>
+    <button class="liquid-lens btn" id="pay-close" style="width:100%;margin-top:8px;">Отмена</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  const tg = window.Telegram?.WebApp;
+  if(tg){ tg.ready(); tg.expand(); tg.setHeaderColor('#030305'); tg.setBackgroundColor('#030305'); }
+
+  const SUB_URL = new URLSearchParams(location.search).get('sub') || 'risk-vpn.ru';
+  document.getElementById('home-sub-url').textContent = SUB_URL;
+
+  let activeSub = true;
+  let periodMonths = 1, periodPrice = 149, devices = 1, promoApplied = false;
+  let selectedOs = 'ios', selectedApp = 'happ';
+  let balance = 0;
+  const maxBalance = 1000;
+  const refId = 'ref_' + Math.random().toString(36).substring(2,10);
+  const refLink = 'https://t.me/risk_net_bot?start=' + refId;
+  const SUPPORT_URL = 'https://t.me/risk_support_bot';
+
+  let glassEnabled = true;
+  let isDarkText = false;
+
+  let rafPending = false;
+  function scheduleUpdate(fn){
+    if(rafPending) return;
+    rafPending = true;
+    requestAnimationFrame(() => {
+      rafPending = false;
+      fn();
+    });
+  }
+
+  const user = tg?.initDataUnsafe?.user;
+  function renderAvatar(){
+    const av = document.getElementById('avatar-btn');
+    const bigAv = document.getElementById('profile-avatar');
+    if(user){
+      document.getElementById('profile-name').textContent = ((user.first_name||'') + ' ' + (user.last_name||'')).trim() || 'Пользователь';
+      document.getElementById('profile-username').textContent = user.username ? '@' + user.username : '@user';
+      document.getElementById('profile-id').textContent = user.id;
+      if(user.photo_url){
+        av.innerHTML = '<img src="'+user.photo_url+'" alt="">';
+        bigAv.innerHTML = '<img src="'+user.photo_url+'" alt="">';
+      } else {
+        const initial = (user.first_name || 'U')[0].toUpperCase();
+        av.textContent = initial;
+        bigAv.textContent = initial;
+      }
+    }
+  }
+  renderAvatar();
+
+  setTimeout(() => document.getElementById('preloader').classList.add('hidden'), 1400);
+
+  function attachJelly(el){
+    if(!el || el._jellyAttached) return;
+    el._jellyAttached = true;
+    el.addEventListener('pointerdown', () => {
+      if(!glassEnabled) return;
+      el.animate([
+        { transform: 'scale(1, 1) translateZ(0)' },
+        { transform: 'scale(1.12, 0.84) translateZ(0)', offset: 0.2 },
+        { transform: 'scale(0.95, 1.05) translateZ(0)', offset: 0.5 },
+        { transform: 'scale(1.02, 0.98) translateZ(0)', offset: 0.75 },
+        { transform: 'scale(1, 1) translateZ(0)' }
+      ], {
+        duration: 650,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+      });
+    });
+  }
+  function attachAllJelly(){
+    document.querySelectorAll('.liquid-lens').forEach(attachJelly);
+    document.querySelectorAll('.period-btn, .dev-btn, .promo-apply, .qr-btn, .toggle').forEach(attachJelly);
+  }
+  attachAllJelly();
+
+  const observer = new MutationObserver(() => scheduleUpdate(attachAllJelly));
+  observer.observe(document.body, { childList: true, subtree: true });
+
+  function analyzeBrightness(img){
+    return new Promise((resolve) => {
+      const c = document.createElement('canvas');
+      const ctx = c.getContext('2d');
+      c.width = 60; c.height = 60;
+      const imgEl = new Image();
+      imgEl.onload = () => {
+        ctx.drawImage(imgEl, 0, 0, 60, 60);
+        try {
+          const data = ctx.getImageData(0, 0, 60, 60).data;
+          let total = 0, count = 0;
+          for(let i=0; i<data.length; i+=4){
+            total += 0.299*data[i] + 0.587*data[i+1] + 0.114*data[i+2];
+            count++;
+          }
+          resolve(total / count);
+        } catch(e){ resolve(128); }
+      };
+      imgEl.onerror = () => resolve(128);
+      imgEl.src = img;
+    });
+  }
+
+  function setAdaptiveText(darkText){
+    isDarkText = darkText;
+    document.body.classList.toggle('adaptive-dark-text', darkText);
+    document.getElementById('text-color-toggle').classList.toggle('on', darkText);
+  }
+
+  const bgUpload = document.getElementById('bg-upload');
+  const customWallpaper = document.getElementById('custom-wallpaper');
+
+  document.getElementById('upload-bg-btn').addEventListener('click', () => bgUpload.click());
+  document.getElementById('reset-bg-btn').addEventListener('click', () => {
+    localStorage.removeItem('riskWallpaper');
+    localStorage.removeItem('riskWallpaperAutoText');
+    customWallpaper.classList.remove('active');
+    customWallpaper.style.backgroundImage = '';
+    setAdaptiveText(false);
+    showToast('Фон сброшен');
+  });
+
+  bgUpload.addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    if(!f) return;
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      const dataUrl = ev.target.result;
+      try { localStorage.setItem('riskWallpaper', dataUrl); } catch(err){}
+      customWallpaper.style.backgroundImage = 'url('+dataUrl+')';
+      customWallpaper.classList.add('active');
+      const brightness = await analyzeBrightness(dataUrl);
+      const darkText = brightness > 160;
+      setAdaptiveText(darkText);
+      try { localStorage.setItem('riskWallpaperAutoText', darkText ? '1' : '0'); } catch(err){}
+      showToast(darkText ? 'Обои установлены (тёмный текст)' : 'Обои установлены (светлый текст)');
+    };
+    reader.readAsDataURL(f);
+  });
+
+  try {
+    const saved = localStorage.getItem('riskWallpaper');
+    if(saved){
+      customWallpaper.style.backgroundImage = 'url('+saved+')';
+      customWallpaper.classList.add('active');
+      const autoText = localStorage.getItem('riskWallpaperAutoText');
+      if(autoText === '1') setAdaptiveText(true);
+    }
+  } catch(e){}
+
+  document.getElementById('text-color-toggle').addEventListener('click', () => {
+    setAdaptiveText(!isDarkText);
+    try { localStorage.setItem('riskWallpaperAutoText', isDarkText ? '1' : '0'); } catch(e){}
+    tg?.HapticFeedback?.impactOccurred('light');
+  });
+
+  const glassToggle = document.getElementById('glass-toggle');
+  glassToggle.addEventListener('click', () => {
+    glassEnabled = !glassEnabled;
+    glassToggle.classList.toggle('on', glassEnabled);
+    document.body.classList.toggle('solid-mode', !glassEnabled);
+    try { localStorage.setItem('riskGlassMode', glassEnabled ? '1' : '0'); } catch(e){}
+    tg?.HapticFeedback?.impactOccurred('light');
+  });
+
+  try {
+    const savedGlass = localStorage.getItem('riskGlassMode');
+    if(savedGlass === '0'){
+      glassEnabled = false;
+      glassToggle.classList.remove('on');
+      document.body.classList.add('solid-mode');
+    }
+  } catch(e){}
+
+  const demoBtn = document.getElementById('demo-toggle');
+  function updateSubUI(){
+    const card = document.getElementById('sub-card');
+    card.className = 'liquid-lens status-card ' + (activeSub ? 'active-sub' : 'expired-sub');
+    document.getElementById('days-val').textContent = activeSub ? '3' : '0';
+    document.getElementById('days-lbl').textContent = activeSub ? 'дня' : 'истекла';
+    document.getElementById('sub-badge').textContent = activeSub ? '● Подписка активна' : '● Подписка истекла';
+    document.getElementById('sub-title').textContent = activeSub ? 'Доступ открыт' : 'Доступ прекращён';
+    document.getElementById('sub-desc').textContent = activeSub ? 'VLESS Reality • Амстердам NL' : 'Продлите подписку, чтобы вернуть VPN';
+    document.getElementById('main-cta-text').textContent = activeSub ? 'Подключить в Happ' : 'Возобновить подписку';
+    demoBtn.textContent = activeSub ? '3 ДНЯ' : '0 ДНЕЙ';
+    demoBtn.classList.toggle('expired', !activeSub);
+  }
+  demoBtn.addEventListener('click', () => {
+    activeSub = !activeSub;
+    updateSubUI();
+    tg?.HapticFeedback?.impactOccurred('medium');
+  });
+  updateSubUI();
+
+  function showToast(msg){
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._tid);
+    t._tid = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  function copy(text, btn){
+    navigator.clipboard.writeText(text).then(() => {
+      if(btn){ const span = btn.querySelector('span') || btn; const orig = span.textContent; span.textContent = 'Скопировано ✓'; setTimeout(() => span.textContent = orig, 1500); }
+      showToast('Скопировано');
+      tg?.HapticFeedback?.impactOccurred('light');
+    }).catch(() => {});
+  }
+
+  document.getElementById('copy-btn').addEventListener('click', function(){ copy(SUB_URL, this); });
+  document.getElementById('copy-id-btn').addEventListener('click', () => { if(user) copy(String(user.id), null); });
+  document.getElementById('copy-ref-btn').addEventListener('click', function(){ copy(refLink, this); });
+
+  document.getElementById('open-btn').addEventListener('click', () => {
+    tg?.HapticFeedback?.impactOccurred('medium');
+    setTimeout(() => { location.href = 'happ://add/' + SUB_URL; }, 200);
+  });
+  document.getElementById('main-cta').addEventListener('click', () => {
+    tg?.HapticFeedback?.impactOccurred('medium');
+    if(activeSub){ setTimeout(() => { location.href = 'happ://add/' + SUB_URL; }, 200); }
+    else { switchPage('tariffs'); }
+  });
+  document.getElementById('incy-tile').addEventListener('click', () => {
+    tg?.HapticFeedback?.impactOccurred('light');
+    setTimeout(() => { location.href = 'incy://import/' + SUB_URL; }, 200);
+  });
+  document.getElementById('support-tile').addEventListener('click', () => openSupport());
+  document.getElementById('withdraw-btn').addEventListener('click', () => openSupport());
+
+  document.getElementById('qr-btn').addEventListener('click', () => {
+    document.getElementById('qr-img').src = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(SUB_URL);
+    document.getElementById('qr-modal').classList.add('open');
+    tg?.HapticFeedback?.impactOccurred('light');
+  });
+  document.getElementById('qr-close').addEventListener('click', () => document.getElementById('qr-modal').classList.remove('open'));
+  document.getElementById('qr-modal').addEventListener('click', function(e){ if(e.target === this) this.classList.remove('open'); });
+
+  document.getElementById('share-ref-btn').addEventListener('click', () => {
+    tg?.HapticFeedback?.impactOccurred('light');
+    const url = 'https://t.me/share/url?url=' + encodeURIComponent(refLink) + '&text=' + encodeURIComponent('Держи быстрый VPN без тормозов: Risk VPN');
+    if(tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
+  });
+  document.getElementById('ref-link').textContent = refLink;
+
+  document.getElementById('avatar-btn').addEventListener('click', () => switchPage('profile'));
+
+  const navBtns = document.querySelectorAll('.nav-btn');
+  const navIndicator = document.getElementById('nav-indicator');
+  const pages = ['home','tariffs','setup','bonuses','profile'];
+  function switchPage(page){
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    navBtns.forEach(b => b.classList.remove('active'));
+    document.getElementById('page-' + page).classList.add('active');
+    const idx = pages.indexOf(page);
+    const btn = navBtns[idx];
+    if(btn) btn.classList.add('active');
+    if(navIndicator && idx >= 0){
+      navIndicator.style.transform = 'translateX(' + (idx * 50) + 'px) translateZ(0)';
+    }
+    tg?.HapticFeedback?.impactOccurred('light');
+  }
+  navBtns.forEach((btn, i) => {
+    btn.addEventListener('click', () => {
+      if(navIndicator) navIndicator.style.transform = 'translateX(' + (i * 50) + 'px) translateZ(0)';
+      switchPage(btn.dataset.page);
+    });
+  });
+
+  function recalcTotal(){
+    const base = periodPrice;
+    const devMultiplier = 1 + (devices - 1) * 0.4;
+    let total = Math.round(base * devMultiplier);
+    if(promoApplied) total = Math.round(total * 0.8);
+    document.getElementById('total-price').textContent = total + ' ₽';
+  }
+  document.querySelectorAll('.period-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      periodMonths = parseInt(btn.dataset.months);
+      periodPrice = parseInt(btn.dataset.price);
+      recalcTotal();
+      tg?.HapticFeedback?.impactOccurred('light');
+    });
+  });
+  document.getElementById('dev-minus').addEventListener('click', () => {
+    if(devices > 1){ devices--; document.getElementById('dev-count').textContent = devices; recalcTotal(); }
+  });
+  document.getElementById('dev-plus').addEventListener('click', () => {
+    if(devices < 5){ devices++; document.getElementById('dev-count').textContent = devices; recalcTotal(); }
+  });
+  document.getElementById('promo-apply').addEventListener('click', () => {
+    const val = document.getElementById('promo-input').value.trim();
+    if(val.toUpperCase() === 'RISK20' || val.toUpperCase() === 'VIP20'){
+      promoApplied = true;
+      showToast('Промокод применён −20%');
+    } else {
+      showToast('Неверный промокод');
+      promoApplied = false;
+    }
+    recalcTotal();
+    tg?.HapticFeedback?.impactOccurred('light');
+  });
+  recalcTotal();
+
+  document.getElementById('pay-btn').addEventListener('click', () => {
+    document.getElementById('pay-modal').classList.add('open');
+    tg?.HapticFeedback?.impactOccurred('light');
+  });
+  document.getElementById('pay-close').addEventListener('click', () => document.getElementById('pay-modal').classList.remove('open'));
+  document.getElementById('pay-modal').addEventListener('click', function(e){ if(e.target === this) this.classList.remove('open'); });
+  document.querySelectorAll('.pay-method').forEach(m => {
+    m.addEventListener('click', () => {
+      document.querySelectorAll('.pay-method').forEach(x => x.classList.remove('selected'));
+      m.classList.add('selected');
+      tg?.HapticFeedback?.impactOccurred('light');
+    });
+  });
+  document.getElementById('pay-confirm').addEventListener('click', () => {
+    const method = document.querySelector('.pay-method.selected')?.dataset.method || 'sbp';
+    const total = document.getElementById('total-price').textContent;
+    if(tg?.sendData){
+      tg.sendData(JSON.stringify({ action: 'pay', method, total, periodMonths, devices, promoApplied, sub: SUB_URL }));
+    }
+    document.getElementById('pay-modal').classList.remove('open');
+    showToast('Заявка на оплату отправлена');
+    tg?.HapticFeedback?.impactOccurred('medium');
+  });
+
+  document.querySelectorAll('.os-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.os-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      selectedOs = btn.dataset.os;
+      tg?.HapticFeedback?.impactOccurred('light');
+    });
+  });
+  document.querySelectorAll('.app-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.app-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      selectedApp = btn.dataset.app;
+      tg?.HapticFeedback?.impactOccurred('light');
+    });
+  });
+  document.getElementById('download-btn').addEventListener('click', () => {
+    const urls = {
+      ios: 'https://apps.apple.com/app/happ-proxy-utility/id6504287215',
+      android: 'https://play.google.com/store/apps/details?id=com.happproxy',
+      windows: 'https://github.com/Happ-proxy/happ-desktop/releases/latest',
+      macos: 'https://apps.apple.com/app/happ-proxy-utility/id6504287215'
+    };
+    const url = urls[selectedOs] || urls.ios;
+    if(tg?.openLink) tg.openLink(url); else window.open(url, '_blank');
+  });
+  document.getElementById('import-btn').addEventListener('click', () => {
+    const schemes = { happ: 'happ://add/', incy: 'incy://import/', hiddify: 'hiddify://import/' };
+    const scheme = schemes[selectedApp] || schemes.happ;
+    tg?.HapticFeedback?.impactOccurred('medium');
+    setTimeout(() => { location.href = scheme + SUB_URL; }, 200);
+  });
+
+  document.getElementById('menu-renew').addEventListener('click', () => switchPage('tariffs'));
+  document.getElementById('menu-support').addEventListener('click', () => openSupport());
+  function openSupport(){
+    tg?.HapticFeedback?.impactOccurred('light');
+    if(tg?.openTelegramLink) tg.openTelegramLink(SUPPORT_URL); else window.open(SUPPORT_URL, '_blank');
+  }
+
+  function updateBalance(){
+    document.getElementById('ref-balance').textContent = balance + ' ₽';
+    document.getElementById('ref-current').textContent = balance + ' ₽';
+    document.getElementById('stat-earned').textContent = balance + ' ₽';
+    const pct = Math.min(100, (balance / maxBalance) * 100);
+    document.getElementById('ref-progress').style.width = pct + '%';
+  }
+  updateBalance();
+
+  const slider = document.getElementById('slider');
+  const dots = document.querySelectorAll('.slider-dot');
+  const slides = slider.querySelectorAll('.slide');
+  let currentSlide = 0;
+  let autoSlideTimer = null;
+  let isUserInteracting = false;
+
+  function goToSlide(idx){
+    currentSlide = idx;
+    slider.scrollTo({ left: slider.offsetWidth * idx, behavior: 'smooth' });
+    dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+  }
+  function startAutoSlide(){
+    if(autoSlideTimer) clearInterval(autoSlideTimer);
+    autoSlideTimer = setInterval(() => {
+      if(isUserInteracting) return;
+      goToSlide((currentSlide + 1) % slides.length);
+    }, 4000);
+  }
+  let scrollTimer = null;
+  slider.addEventListener('scroll', () => {
+    isUserInteracting = true;
+    clearTimeout(scrollTimer);
+    const idx = Math.round(slider.scrollLeft / slider.offsetWidth);
+    if(idx !== currentSlide){
+      currentSlide = idx;
+      dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+    }
+    scrollTimer = setTimeout(() => { isUserInteracting = false; }, 1500);
+  }, { passive: true });
+
+  slides.forEach(slide => {
+    slide.addEventListener('click', () => {
+      const link = slide.dataset.link;
+      tg?.HapticFeedback?.impactOccurred('light');
+      if(link === 'tariffs'){ switchPage('tariffs'); }
+      else if(link === 'bonuses'){ switchPage('bonuses'); }
+      else if(link && link.startsWith('http')){
+        if(tg?.openTelegramLink) tg.openTelegramLink(link); else window.open(link, '_blank');
+      }
+    });
+  });
+  startAutoSlide();
+})();
+</script>
+</body>
+</html>
