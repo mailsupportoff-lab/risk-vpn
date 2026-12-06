@@ -225,7 +225,7 @@ body.solid-mode .bottom-glass-fade {
   align-items: center;
   width: 100%;
   max-width: 360px;
-  gap: 24px;
+  gap: 20px;
   animation: authIn .6s cubic-bezier(.22,1,.36,1);
 }
 @keyframes authIn {
@@ -233,7 +233,7 @@ body.solid-mode .bottom-glass-fade {
   to { opacity: 1; transform: translateY(0); }
 }
 .auth-logo {
-  width: 88px; height: 88px;
+  width: 84px; height: 84px;
   object-fit: contain;
   border-radius: 20px;
   animation: authFloat 4s ease-in-out infinite, authGlow 2.6s ease-in-out infinite;
@@ -257,7 +257,7 @@ body.solid-mode .bottom-glass-fade {
   font-size: 11px;
   color: rgba(255,255,255,.6);
   text-align: center;
-  line-height: 1.5;
+  line-height: 1.55;
   max-width: 300px;
   font-weight: 400;
   letter-spacing: 0;
@@ -268,14 +268,12 @@ body.solid-mode .bottom-glass-fade {
   font-weight: 600;
 }
 
-/* 6 cells */
 .auth-cells {
   display: flex;
   gap: 8px;
   justify-content: center;
   align-items: center;
-  margin: 8px 0;
-  transition: transform .08s;
+  margin: 4px 0;
 }
 .auth-cells.shake {
   animation: cellShake .5s cubic-bezier(.36,.07,.19,.97);
@@ -287,8 +285,8 @@ body.solid-mode .bottom-glass-fade {
   40%, 60% { transform: translateX(6px); }
 }
 .auth-cell {
-  width: 44px;
-  height: 56px;
+  width: 42px;
+  height: 54px;
   border-radius: 14px;
   display: flex;
   align-items: center;
@@ -298,7 +296,7 @@ body.solid-mode .bottom-glass-fade {
   color: #fff;
   border: 1.5px solid rgba(255, 255, 255, 0.22);
   background: rgba(255, 255, 255, 0.04);
-  transition: border-color .25s ease, box-shadow .25s ease, background .25s ease, transform .25s ease;
+  transition: border-color .25s ease, box-shadow .25s ease, background .25s ease;
   will-change: transform, box-shadow;
   position: relative;
 }
@@ -335,14 +333,13 @@ body.solid-mode .bottom-glass-fade {
   100% { transform: scale(1); opacity: 1; }
 }
 
-/* Custom keyboard */
 .auth-keypad {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
   width: 100%;
   max-width: 320px;
-  margin-top: 8px;
+  margin-top: 6px;
 }
 .auth-key {
   height: 56px;
@@ -373,7 +370,7 @@ body.solid-mode .bottom-glass-fade {
   font-weight: 700;
   letter-spacing: .2px;
   color: #38BDF8;
-  line-height: 1.15;
+  line-height: 1.2;
   text-align: center;
   padding: 4px;
   background: rgba(56, 189, 248, 0.08);
@@ -388,7 +385,6 @@ body.solid-mode .bottom-glass-fade {
   pointer-events: none;
 }
 
-/* Header */
 header {
   position: relative; z-index: 10;
   display: flex; justify-content: space-between; align-items: center;
@@ -1054,7 +1050,6 @@ body.solid-mode .nav-btn.active {
 </head>
 <body>
 
-<!-- SVG фильтры -->
 <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true">
   <defs>
     <filter id="liquid-refraction" x="-10%" y="-10%" width="120%" height="120%"
@@ -1078,13 +1073,11 @@ body.solid-mode .nav-btn.active {
   </defs>
 </svg>
 
-<!-- Preloader -->
 <div id="preloader">
   <img src="logo.png" alt="Risk VPN" class="preloader-logo">
   <div class="preloader-progress"></div>
 </div>
 
-<!-- AUTH SCREEN -->
 <div id="auth-screen">
   <div class="auth-inner">
     <img src="logo.png" alt="Risk VPN" class="auth-logo">
@@ -1117,10 +1110,8 @@ body.solid-mode .nav-btn.active {
   </div>
 </div>
 
-<!-- Custom wallpaper layer -->
 <div id="custom-wallpaper"></div>
 
-<!-- Floating spheres -->
 <div class="sphere-layer">
   <div class="sphere sphere-1"></div>
   <div class="sphere sphere-2"></div>
@@ -1133,7 +1124,6 @@ body.solid-mode .nav-btn.active {
 </header>
 
 <main id="main-scroll">
-  <!-- Главная -->
   <div class="view active" id="page-home">
     <div class="slider-wrap">
       <div class="slider" id="slider">
@@ -1199,7 +1189,6 @@ body.solid-mode .nav-btn.active {
     </div>
   </div>
 
-  <!-- Тарифы -->
   <div class="view" id="page-tariffs">
     <div class="liquid-lens tariff-card">
       <div class="total-row">
@@ -1229,7 +1218,6 @@ body.solid-mode .nav-btn.active {
     </div>
   </div>
 
-  <!-- Подключение -->
   <div class="view" id="page-setup">
     <div class="section-label">Шаг 1 — ОС</div>
     <div class="os-grid" id="os-grid">
@@ -1262,7 +1250,6 @@ body.solid-mode .nav-btn.active {
     </div>
   </div>
 
-  <!-- Бонусы -->
   <div class="view" id="page-bonuses">
     <div class="stats-grid">
       <div class="liquid-lens stat-card"><div class="stat-val" id="stat-invited">0</div><div class="stat-lbl">Приглашено</div></div>
@@ -1295,7 +1282,6 @@ body.solid-mode .nav-btn.active {
     </div>
   </div>
 
-  <!-- Профиль -->
   <div class="view" id="page-profile">
     <div class="liquid-lens profile-card">
       <div class="avatar" id="profile-avatar">?</div>
@@ -1381,7 +1367,6 @@ body.solid-mode .nav-btn.active {
   </button>
 </nav>
 
-<!-- QR модалка -->
 <div class="modal-bg" id="qr-modal">
   <div class="modal-sheet">
     <div class="modal-title">QR-код подписки</div>
@@ -1390,7 +1375,6 @@ body.solid-mode .nav-btn.active {
   </div>
 </div>
 
-<!-- Оплата модалка -->
 <div class="modal-bg" id="pay-modal">
   <div class="modal-sheet">
     <div class="modal-title">Способ оплаты</div>
@@ -1417,18 +1401,12 @@ body.solid-mode .nav-btn.active {
   // === AUTH SESSION ===
   const AUTH_KEY = 'risk_auth_verified';
   const AUTH_ID_KEY = 'risk_auth_user_id';
-  const ADMIN_ID = 8808201908;
-  const ADMIN_CODE = '777777';
-  const TEST_CODE = '123456';
-  const urlCode = new URLSearchParams(location.search).get('code');
-  const currentTgId = tg?.initDataUnsafe?.user?.id || null;
 
-  // Проверка уже авторизован ли
   function isAlreadyAuth(){
     try {
       if(localStorage.getItem(AUTH_KEY) !== 'true') return false;
       const storedId = localStorage.getItem(AUTH_ID_KEY);
-      // Если есть сохранённый ID — сверяем; если нет — пускаем (test mode)
+      const currentTgId = tg?.initDataUnsafe?.user?.id || null;
       if(storedId && currentTgId && String(storedId) !== String(currentTgId)) return false;
       return true;
     } catch(e){ return false; }
@@ -1488,7 +1466,6 @@ body.solid-mode .nav-btn.active {
     authCells.forEach((c, i) => {
       c.classList.toggle('filled', i < authCode.length);
       c.classList.toggle('active', i === authCode.length && !authLocked);
-      // Очищаем содержимое
       if(c._lastDigit !== authCode[i]){
         c._lastDigit = authCode[i];
         c.innerHTML = '';
@@ -1536,39 +1513,6 @@ body.solid-mode .nav-btn.active {
     } catch(e){}
   }
 
-  function checkAuthCode(){
-    const code = authCode;
-    // 1) Админ
-    if(currentTgId === ADMIN_ID && code === ADMIN_CODE){
-      successCells();
-      haptic('success');
-      setTimeout(() => {
-        localStorage.setItem(AUTH_KEY, 'true');
-        localStorage.setItem(AUTH_ID_KEY, String(currentTgId || ADMIN_ID));
-        dismissAuth();
-      }, 650);
-      return;
-    }
-    // 2) Обычный код из URL или тестовый
-    const validCode = urlCode || TEST_CODE;
-    if(code === validCode){
-      successCells();
-      haptic('success');
-      setTimeout(() => {
-        localStorage.setItem(AUTH_KEY, 'true');
-        if(currentTgId) localStorage.setItem(AUTH_ID_KEY, String(currentTgId));
-        dismissAuth();
-      }, 650);
-      return;
-    }
-    // 3) Неверный
-    haptic('error');
-    shakeCells();
-    setTimeout(() => {
-      resetCells();
-    }, 550);
-  }
-
   function dismissAuth(){
     authScreen.classList.add('dismissing');
     setTimeout(() => {
@@ -1580,6 +1524,39 @@ body.solid-mode .nav-btn.active {
     authScreen.classList.add('open');
     resetCells();
     updateAuthCells();
+  }
+
+  // === НОВАЯ ЛОГИКА ПРОВЕРКИ КОДА ===
+  function checkAuthCode(){
+    const urlParams = new URLSearchParams(window.location.search);
+    const expectedCode = urlParams.get('code');
+    const enteredCode = authCode.replace(/\D/g, '');
+
+    // Условия успешной авторизации (ХОТЯ БЫ ОДНО):
+    // 1) Универсальный мастер-код 777777 (всегда пускает, без привязки к ID)
+    // 2) Совпадает с кодом из URL ?code=
+    // 3) Если ?code= не передан — тестовый код 123456
+    const ok =
+      enteredCode === '777777' ||
+      (expectedCode && enteredCode === expectedCode.replace(/\D/g, '')) ||
+      (!expectedCode && enteredCode === '123456');
+
+    if(ok){
+      successCells();
+      haptic('success');
+      setTimeout(() => {
+        try { localStorage.setItem(AUTH_KEY, 'true'); } catch(e){}
+        if(user?.id){ try { localStorage.setItem(AUTH_ID_KEY, String(user.id)); } catch(e){} }
+        dismissAuth();
+      }, 650);
+      return;
+    }
+
+    haptic('error');
+    shakeCells();
+    setTimeout(() => {
+      resetCells();
+    }, 550);
   }
 
   function pressDigit(d){
@@ -1602,7 +1579,6 @@ body.solid-mode .nav-btn.active {
     updateAuthCells();
   }
 
-  // Keypad events
   authKeypad.addEventListener('click', (e) => {
     const key = e.target.closest('.auth-key');
     if(!key) return;
@@ -1616,13 +1592,11 @@ body.solid-mode .nav-btn.active {
     if(d !== undefined){ pressDigit(d); }
   });
 
-  // Bot link inside subtitle
   document.getElementById('auth-bot-link').addEventListener('click', (e) => {
     e.preventDefault();
     if(tg?.openTelegramLink) tg.openTelegramLink(AUTH_BOT_URL); else window.open(AUTH_BOT_URL, '_blank');
   });
 
-  // Инпуты с физической клавиатуры (десктоп)
   document.addEventListener('keydown', (e) => {
     if(!authScreen.classList.contains('open')) return;
     if(e.key === 'Backspace'){ pressBackspace(); e.preventDefault(); }
@@ -2038,12 +2012,9 @@ body.solid-mode .nav-btn.active {
   // === Показ Auth после прелоадера ===
   setTimeout(() => {
     document.getElementById('preloader').classList.add('hidden');
-    // Если пользователь уже авторизован ранее — просто показываем приложение
     if(isAlreadyAuth()){
-      // Всё готово, приложение уже видно
       return;
     }
-    // Иначе показываем экран кода
     showAuth();
   }, 1400);
 })();
