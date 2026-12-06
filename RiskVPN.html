@@ -49,6 +49,7 @@ body {
   will-change: background, color;
   transform: translateZ(0);
 }
+
 #custom-wallpaper {
   position: fixed; inset: 0;
   background-size: cover;
@@ -57,13 +58,15 @@ body {
   z-index: -2;
   display: none;
   opacity: 1;
-  will-change: opacity, filter, transform;
   filter: blur(6px);
-  transform: scale(1.04);
+  transform: translate3d(0, 0, 0) scale(1.04);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  will-change: transform;
+  contain: strict;
 }
 #custom-wallpaper.active { display: block; }
 
-/* Spheres background */
 .sphere-layer { position: fixed; inset: 0; pointer-events: none; z-index: -1; overflow: hidden; }
 .sphere { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .5; animation: float 24s infinite ease-in-out; will-change: transform; transform: translateZ(0); }
 .sphere-1 { width: 380px; height: 380px; background: radial-gradient(circle, #0A1D42 0%, #1D4ED8 60%, transparent 100%); top: -140px; left: -140px; }
@@ -75,7 +78,6 @@ body {
   66% { transform: translate(-50px, 40px) scale(.95) translateZ(0); }
 }
 
-/* LIQUID LENS — мягкое преломление */
 .liquid-lens {
   position: relative;
   background: transparent !important;
@@ -88,6 +90,7 @@ body {
   will-change: transform;
   transform: translateZ(0);
   box-sizing: border-box;
+  contain: layout paint;
 }
 .liquid-lens > * { position: relative; z-index: 2; }
 body.adaptive-dark-text .liquid-lens {
@@ -95,7 +98,6 @@ body.adaptive-dark-text .liquid-lens {
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.15);
 }
 
-/* SOLID MODE (Liquid Glass OFF) */
 body.solid-mode .liquid-lens {
   background: #090A0F !important;
   backdrop-filter: none !important;
@@ -113,7 +115,6 @@ body.solid-mode.adaptive-dark-text .liquid-lens {
 }
 body.solid-mode.adaptive-dark-text { --text: #090C15; --text-mut: rgba(9,12,21,.65); --page-bg: #F1F5F9; }
 
-/* Fallback */
 @supports not (backdrop-filter: url(#liquid-refraction)) {
   .liquid-lens {
     background: rgba(255, 255, 255, 0.02) !important;
@@ -122,7 +123,6 @@ body.solid-mode.adaptive-dark-text { --text: #090C15; --text-mut: rgba(9,12,21,.
   }
 }
 
-/* Нижняя стеклянная шторка с прогрессивным блюром */
 .bottom-glass-fade {
   position: fixed;
   left: 0; right: 0; bottom: 0;
@@ -134,6 +134,8 @@ body.solid-mode.adaptive-dark-text { --text: #090C15; --text-mut: rgba(9,12,21,.
   background: linear-gradient(to top, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 60%, transparent 100%);
   mask-image: linear-gradient(to top, rgba(0, 0, 0, 1) 45%, rgba(0, 0, 0, 0) 100%);
   -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 1) 45%, rgba(0, 0, 0, 0) 100%);
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
 }
 body.adaptive-dark-text .bottom-glass-fade {
   background: linear-gradient(to top, rgba(0, 0, 0, 0.10) 0%, rgba(0, 0, 0, 0.02) 60%, transparent 100%);
@@ -144,7 +146,6 @@ body.solid-mode .bottom-glass-fade {
   background: linear-gradient(to top, var(--page-bg) 0%, transparent 100%);
 }
 
-/* Preloader */
 #preloader {
   position: fixed; inset: 0;
   background: #030305;
@@ -194,6 +195,199 @@ body.solid-mode .bottom-glass-fade {
 }
 @keyframes progressFill { 0% { width: 0%; } 100% { width: 100%; } }
 
+/* ===== AUTH SCREEN ===== */
+#auth-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 20%, rgba(59,130,246,.12) 0%, rgba(3,3,5,.96) 55%, rgba(3,3,5,.99) 100%);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  padding: 24px 20px;
+  opacity: 0;
+  transform: scale(1);
+  transition: opacity .5s cubic-bezier(.22,1,.36,1), transform .5s cubic-bezier(.22,1,.36,1);
+  overflow-y: auto;
+}
+#auth-screen.open { display: flex; opacity: 1; }
+#auth-screen.dismissing {
+  opacity: 0;
+  transform: scale(1.06);
+  pointer-events: none;
+}
+.auth-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 360px;
+  gap: 24px;
+  animation: authIn .6s cubic-bezier(.22,1,.36,1);
+}
+@keyframes authIn {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.auth-logo {
+  width: 88px; height: 88px;
+  object-fit: contain;
+  border-radius: 20px;
+  animation: authFloat 4s ease-in-out infinite, authGlow 2.6s ease-in-out infinite;
+}
+@keyframes authFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes authGlow {
+  0%, 100% { filter: drop-shadow(0 0 18px rgba(56,189,248,.55)) drop-shadow(0 0 34px rgba(139,92,246,.35)); }
+  50% { filter: drop-shadow(0 0 26px rgba(56,189,248,.8)) drop-shadow(0 0 48px rgba(139,92,246,.5)); }
+}
+.auth-title {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -.4px;
+  text-align: center;
+  color: #fff;
+}
+.auth-subtitle {
+  font-size: 11px;
+  color: rgba(255,255,255,.6);
+  text-align: center;
+  line-height: 1.5;
+  max-width: 300px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.auth-subtitle a {
+  color: #38BDF8;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+/* 6 cells */
+.auth-cells {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  margin: 8px 0;
+  transition: transform .08s;
+}
+.auth-cells.shake {
+  animation: cellShake .5s cubic-bezier(.36,.07,.19,.97);
+}
+@keyframes cellShake {
+  10%, 90% { transform: translateX(-2px); }
+  20%, 80% { transform: translateX(4px); }
+  30%, 50%, 70% { transform: translateX(-6px); }
+  40%, 60% { transform: translateX(6px); }
+}
+.auth-cell {
+  width: 44px;
+  height: 56px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: 800;
+  color: #fff;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.04);
+  transition: border-color .25s ease, box-shadow .25s ease, background .25s ease, transform .25s ease;
+  will-change: transform, box-shadow;
+  position: relative;
+}
+.auth-cell.filled {
+  border-color: rgba(56, 189, 248, 0.7);
+  background: rgba(56, 189, 248, 0.08);
+  box-shadow: 0 0 0 1px rgba(56,189,248,.35), 0 0 16px rgba(56,189,248,.35);
+}
+.auth-cell.active {
+  border-color: rgba(139, 92, 246, 0.95);
+  box-shadow: 0 0 0 1px rgba(139,92,246,.6), 0 0 22px rgba(139,92,246,.55);
+  animation: cellPulse 1.4s ease-in-out infinite;
+}
+@keyframes cellPulse {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(139,92,246,.6), 0 0 18px rgba(139,92,246,.45); }
+  50% { box-shadow: 0 0 0 1.5px rgba(139,92,246,.8), 0 0 30px rgba(139,92,246,.7); }
+}
+.auth-cell.error {
+  border-color: rgba(239, 68, 68, 0.9) !important;
+  background: rgba(239, 68, 68, 0.1) !important;
+  box-shadow: 0 0 0 1px rgba(239,68,68,.6), 0 0 22px rgba(239,68,68,.5) !important;
+}
+.auth-cell.success {
+  border-color: rgba(34, 197, 94, 0.95) !important;
+  background: rgba(34, 197, 94, 0.1) !important;
+  box-shadow: 0 0 0 1px rgba(34,197,94,.6), 0 0 26px rgba(34,197,94,.55) !important;
+}
+.auth-cell .digit {
+  display: inline-block;
+  animation: digitIn .22s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes digitIn {
+  0% { transform: scale(.4); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* Custom keyboard */
+.auth-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  width: 100%;
+  max-width: 320px;
+  margin-top: 8px;
+}
+.auth-key {
+  height: 56px;
+  border-radius: 16px;
+  font-size: 22px;
+  font-weight: 700;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 2px rgba(255,255,255,.35),
+    0 4px 14px rgba(0,0,0,.3);
+  transition: background .15s ease;
+  position: relative;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+.auth-key:active {
+  background: rgba(56, 189, 248, 0.15);
+}
+.auth-key.special {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .2px;
+  color: #38BDF8;
+  line-height: 1.15;
+  text-align: center;
+  padding: 4px;
+  background: rgba(56, 189, 248, 0.08);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+.auth-key.backspace {
+  font-size: 22px;
+  color: rgba(255,255,255,.7);
+}
+.auth-key.empty {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 /* Header */
 header {
   position: relative; z-index: 10;
@@ -216,7 +410,6 @@ header {
   flex-shrink: 0;
   will-change: transform;
   transform: translateZ(0);
-  position: relative;
 }
 .avatar-btn:active { transform: scale(.9) translateZ(0); }
 .avatar-btn img { width: 100%; height: 100%; object-fit: cover; }
@@ -233,7 +426,6 @@ header {
   transition: transform .25s cubic-bezier(.34,1.85,.64,1);
   will-change: transform;
   transform: translateZ(0);
-  position: relative;
   flex-shrink: 0;
 }
 .status-badge:active { transform: scale(.9) translateZ(0); }
@@ -247,12 +439,21 @@ main {
   padding: 4px 16px 110px;
   scrollbar-width: none;
   box-sizing: border-box;
+  contain: layout style;
 }
 main::-webkit-scrollbar { display: none; }
 
-.page { display: none; flex-direction: column; gap: 12px; box-sizing: border-box; }
-.page.active {
+.view { 
+  display: none;
+  content-visibility: hidden;
+  box-sizing: border-box;
+}
+.view.active { 
   display: flex;
+  content-visibility: auto;
+  contain: layout style;
+  flex-direction: column;
+  gap: 12px;
   animation: pageIn .38s cubic-bezier(.22,1,.36,1);
 }
 @keyframes pageIn {
@@ -268,7 +469,6 @@ main::-webkit-scrollbar { display: none; }
   transition: color 0.25s ease;
 }
 
-/* Slider */
 .slider-wrap { position: relative; border-radius: 18px; overflow: hidden; box-sizing: border-box; }
 .slider {
   display: flex;
@@ -309,7 +509,6 @@ main::-webkit-scrollbar { display: none; }
   box-shadow: 0 0 10px rgba(56,189,248,.85);
 }
 
-/* Status card */
 .status-card { padding: 20px; box-sizing: border-box; }
 .status-top { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; box-sizing: border-box; }
 .days-ring {
@@ -335,7 +534,6 @@ main::-webkit-scrollbar { display: none; }
 .status-title { font-size: 19px; font-weight: 800; letter-spacing: -.4px; transition: color 0.25s ease; }
 .status-desc { font-size: 11.5px; color: var(--text-mut); margin-top: 4px; line-height: 1.45; transition: color 0.25s ease; }
 
-/* Buttons */
 .btn {
   width: 100%;
   padding: 14px 20px;
@@ -354,7 +552,6 @@ main::-webkit-scrollbar { display: none; }
 .btn svg { width: 16px; height: 16px; flex-shrink: 0; }
 .btn-sm { padding: 12px 14px; font-size: 11.5px; }
 
-/* Sub box */
 .sub-box { padding: 16px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; }
 .sub-input-row {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -363,7 +560,6 @@ main::-webkit-scrollbar { display: none; }
   padding: 11px 13px;
   border-radius: 14px;
   box-sizing: border-box;
-  position: relative;
 }
 .sub-url {
   font-family: ui-monospace, 'SF Mono', monospace !important;
@@ -382,13 +578,11 @@ main::-webkit-scrollbar { display: none; }
   flex-shrink: 0; cursor: pointer;
   transition: transform .2s, color 0.25s ease;
   box-sizing: border-box;
-  position: relative;
 }
 .qr-btn:active { transform: scale(.9); }
 
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; box-sizing: border-box; }
 
-/* Quick tile */
 .quick-tile {
   padding: 16px;
   display: flex; align-items: center; gap: 11px;
@@ -396,7 +590,6 @@ main::-webkit-scrollbar { display: none; }
   cursor: pointer;
   transition: color 0.25s ease;
   box-sizing: border-box;
-  position: relative;
 }
 .tile-ico {
   width: 34px; height: 34px; border-radius: 11px;
@@ -408,7 +601,6 @@ main::-webkit-scrollbar { display: none; }
   box-sizing: border-box;
 }
 
-/* Tariffs */
 .tariff-card { padding: 18px; box-sizing: border-box; }
 .total-row {
   display: flex; justify-content: space-between; align-items: center;
@@ -495,7 +687,6 @@ main::-webkit-scrollbar { display: none; }
   box-sizing: border-box;
 }
 
-/* Setup */
 .os-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; box-sizing: border-box; }
 .os-btn {
   padding: 15px 10px;
@@ -562,7 +753,6 @@ main::-webkit-scrollbar { display: none; }
 }
 .step-title { font-size: 12.5px; font-weight: 700; display: flex; align-items: center; transition: color 0.25s ease; box-sizing: border-box; }
 
-/* Toggle */
 .toggle {
   position: relative;
   width: 46px; height: 26px;
@@ -592,7 +782,6 @@ main::-webkit-scrollbar { display: none; }
 }
 .toggle.on::after { transform: translateX(20px); background: linear-gradient(135deg, #fff, #E0F2FE); }
 
-/* Settings block */
 .settings-block { padding: 16px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; }
 .setting-row {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -605,7 +794,6 @@ main::-webkit-scrollbar { display: none; }
 .wallpaper-btn-row { display: flex; gap: 12px; box-sizing: border-box; }
 .wallpaper-btn-row .btn { flex: 1; padding: 11px 14px; font-size: 11.5px; }
 
-/* Bonuses */
 .balance-card { padding: 22px; text-align: center; box-sizing: border-box; }
 .balance-label { font-size: 11px; color: var(--text-mut); font-weight: 500; letter-spacing: .3px; transition: color 0.25s ease; }
 .balance-amount {
@@ -648,7 +836,6 @@ main::-webkit-scrollbar { display: none; }
 .stat-val { font-size: 20px; font-weight: 800; letter-spacing: -1px; transition: color 0.25s ease; }
 .stat-lbl { font-size: 10px; color: var(--text-mut); margin-top: 3px; font-weight: 500; transition: color 0.25s ease; }
 
-/* Profile */
 .profile-card { padding: 22px; display: flex; align-items: center; gap: 16px; box-sizing: border-box; }
 .avatar {
   width: 64px; height: 64px; border-radius: 50%;
@@ -690,7 +877,6 @@ main::-webkit-scrollbar { display: none; }
 .menu-left { display: flex; align-items: center; gap: 11px; font-size: 12.5px; font-weight: 600; transition: color 0.25s ease; }
 .menu-arrow { color: var(--text-mut); font-size: 18px; transition: color 0.25s ease; }
 
-/* NAV — Gooey Liquid Tabbar */
 nav {
   position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
   z-index: 20;
@@ -789,7 +975,6 @@ body.solid-mode .nav-btn.active {
 }
 .nav-btn svg { width: 22px; height: 22px; stroke-width: 2.2; }
 
-/* Modal */
 .modal-bg {
   position: fixed; inset: 0;
   background: rgba(0,0,0,.7);
@@ -840,7 +1025,6 @@ body.solid-mode .nav-btn.active {
 .pay-name { font-size: 12.5px; font-weight: 700; transition: color 0.25s ease; }
 .pay-desc { font-size: 10.5px; color: var(--text-mut); margin-top: 3px; font-weight: 400; letter-spacing: 0; transition: color 0.25s ease; }
 
-/* Fixed: кнопка "Оплатить" в модалке оплаты — всегда сине-фиолетовая */
 #pay-modal #pay-confirm {
   background: linear-gradient(135deg, #1D4ED8 0%, #3B82F6 50%, #7C3AED 100%) !important;
   color: #FFFFFF !important;
@@ -848,11 +1032,8 @@ body.solid-mode .nav-btn.active {
   box-shadow: 0 8px 24px rgba(59,130,246,.45) !important;
   text-shadow: 0 1px 3px rgba(0,0,0,.4) !important;
 }
-#pay-modal #pay-confirm * {
-  color: #FFFFFF !important;
-}
+#pay-modal #pay-confirm * { color: #FFFFFF !important; }
 
-/* Toast */
 .toast {
   position: fixed; bottom: 130px; left: 50%;
   transform: translateX(-50%) translateY(20px);
@@ -873,11 +1054,12 @@ body.solid-mode .nav-btn.active {
 </head>
 <body>
 
-<!-- SVG фильтры: мягкое преломление + gooey-menu -->
+<!-- SVG фильтры -->
 <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true">
   <defs>
-    <filter id="liquid-refraction" x="-10%" y="-10%" width="120%" height="120%">
-      <feTurbulence type="fractalNoise" baseFrequency="0.015" numOctaves="2" seed="3" result="noise"/>
+    <filter id="liquid-refraction" x="-10%" y="-10%" width="120%" height="120%"
+            color-interpolation-filters="sRGB" primitiveUnits="userSpaceOnUse">
+      <feTurbulence type="fractalNoise" baseFrequency="0.015" numOctaves="1" seed="3" result="noise"/>
       <feDisplacementMap in="SourceGraphic" in2="noise" scale="8" xChannelSelector="R" yChannelSelector="G" result="refracted"/>
       <feColorMatrix in="refracted" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="rChannel"/>
       <feColorMatrix in="refracted" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="gChannel"/>
@@ -888,7 +1070,7 @@ body.solid-mode .nav-btn.active {
       <feBlend in="rgBlend" in2="bShifted" mode="screen" result="finalGlass"/>
     </filter>
 
-    <filter id="gooey-menu">
+    <filter id="gooey-menu" color-interpolation-filters="sRGB">
       <feGaussianBlur in="SourceGraphic" stdDeviation="10" result="blur"/>
       <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" result="goo"/>
       <feComposite in="SourceGraphic" in2="goo" operator="atop"/>
@@ -900,6 +1082,39 @@ body.solid-mode .nav-btn.active {
 <div id="preloader">
   <img src="logo.png" alt="Risk VPN" class="preloader-logo">
   <div class="preloader-progress"></div>
+</div>
+
+<!-- AUTH SCREEN -->
+<div id="auth-screen">
+  <div class="auth-inner">
+    <img src="logo.png" alt="Risk VPN" class="auth-logo">
+    <div class="auth-title">Код подтверждения</div>
+    <div class="auth-subtitle">Нажмите кнопку в боте <a href="#" id="auth-bot-link">@risk_net_bot</a>, чтобы получить 6-значный код (действует 5 минут)</div>
+
+    <div class="auth-cells" id="auth-cells">
+      <div class="auth-cell" data-idx="0"></div>
+      <div class="auth-cell" data-idx="1"></div>
+      <div class="auth-cell" data-idx="2"></div>
+      <div class="auth-cell" data-idx="3"></div>
+      <div class="auth-cell" data-idx="4"></div>
+      <div class="auth-cell" data-idx="5"></div>
+    </div>
+
+    <div class="auth-keypad" id="auth-keypad">
+      <div class="auth-key" data-digit="1">1</div>
+      <div class="auth-key" data-digit="2">2</div>
+      <div class="auth-key" data-digit="3">3</div>
+      <div class="auth-key" data-digit="4">4</div>
+      <div class="auth-key" data-digit="5">5</div>
+      <div class="auth-key" data-digit="6">6</div>
+      <div class="auth-key" data-digit="7">7</div>
+      <div class="auth-key" data-digit="8">8</div>
+      <div class="auth-key" data-digit="9">9</div>
+      <div class="auth-key special" id="auth-get-code">Код<br>в боте</div>
+      <div class="auth-key" data-digit="0">0</div>
+      <div class="auth-key backspace" id="auth-backspace">⌫</div>
+    </div>
+  </div>
 </div>
 
 <!-- Custom wallpaper layer -->
@@ -917,9 +1132,9 @@ body.solid-mode .nav-btn.active {
   <div class="status-badge" id="demo-toggle">3 ДНЯ</div>
 </header>
 
-<main>
+<main id="main-scroll">
   <!-- Главная -->
-  <div class="page active" id="page-home">
+  <div class="view active" id="page-home">
     <div class="slider-wrap">
       <div class="slider" id="slider">
         <div class="slide" data-link="https://t.me/risk_vpn_news"><img src="slide1.png" alt="Telegram канал"></div>
@@ -985,7 +1200,7 @@ body.solid-mode .nav-btn.active {
   </div>
 
   <!-- Тарифы -->
-  <div class="page" id="page-tariffs">
+  <div class="view" id="page-tariffs">
     <div class="liquid-lens tariff-card">
       <div class="total-row">
         <span class="total-label">Итого к оплате</span>
@@ -1015,7 +1230,7 @@ body.solid-mode .nav-btn.active {
   </div>
 
   <!-- Подключение -->
-  <div class="page" id="page-setup">
+  <div class="view" id="page-setup">
     <div class="section-label">Шаг 1 — ОС</div>
     <div class="os-grid" id="os-grid">
       <button class="liquid-lens os-btn selected" data-os="ios"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12" y2="18.01"/></svg><span>iOS</span></button>
@@ -1048,7 +1263,7 @@ body.solid-mode .nav-btn.active {
   </div>
 
   <!-- Бонусы -->
-  <div class="page" id="page-bonuses">
+  <div class="view" id="page-bonuses">
     <div class="stats-grid">
       <div class="liquid-lens stat-card"><div class="stat-val" id="stat-invited">0</div><div class="stat-lbl">Приглашено</div></div>
       <div class="liquid-lens stat-card"><div class="stat-val" id="stat-earned">0 ₽</div><div class="stat-lbl">Заработано</div></div>
@@ -1081,7 +1296,7 @@ body.solid-mode .nav-btn.active {
   </div>
 
   <!-- Профиль -->
-  <div class="page" id="page-profile">
+  <div class="view" id="page-profile">
     <div class="liquid-lens profile-card">
       <div class="avatar" id="profile-avatar">?</div>
       <div>
@@ -1142,7 +1357,6 @@ body.solid-mode .nav-btn.active {
   </div>
 </main>
 
-<!-- Нижняя стеклянная шторка с прогрессивным блюром -->
 <div class="bottom-glass-fade"></div>
 
 <nav>
@@ -1200,6 +1414,26 @@ body.solid-mode .nav-btn.active {
   const SUB_URL = new URLSearchParams(location.search).get('sub') || 'risk-vpn.ru';
   document.getElementById('home-sub-url').textContent = SUB_URL;
 
+  // === AUTH SESSION ===
+  const AUTH_KEY = 'risk_auth_verified';
+  const AUTH_ID_KEY = 'risk_auth_user_id';
+  const ADMIN_ID = 8808201908;
+  const ADMIN_CODE = '777777';
+  const TEST_CODE = '123456';
+  const urlCode = new URLSearchParams(location.search).get('code');
+  const currentTgId = tg?.initDataUnsafe?.user?.id || null;
+
+  // Проверка уже авторизован ли
+  function isAlreadyAuth(){
+    try {
+      if(localStorage.getItem(AUTH_KEY) !== 'true') return false;
+      const storedId = localStorage.getItem(AUTH_ID_KEY);
+      // Если есть сохранённый ID — сверяем; если нет — пускаем (test mode)
+      if(storedId && currentTgId && String(storedId) !== String(currentTgId)) return false;
+      return true;
+    } catch(e){ return false; }
+  }
+
   let activeSub = true;
   let periodMonths = 1, periodPrice = 149, devices = 1, promoApplied = false;
   let selectedOs = 'ios', selectedApp = 'happ';
@@ -1208,6 +1442,7 @@ body.solid-mode .nav-btn.active {
   const refId = 'ref_' + Math.random().toString(36).substring(2,10);
   const refLink = 'https://t.me/risk_net_bot?start=' + refId;
   const SUPPORT_URL = 'https://t.me/risk_support_bot';
+  const AUTH_BOT_URL = 'https://t.me/risk_net_bot?start=get_code';
 
   let glassEnabled = true;
   let isDarkText = false;
@@ -1242,8 +1477,164 @@ body.solid-mode .nav-btn.active {
   }
   renderAvatar();
 
-  setTimeout(() => document.getElementById('preloader').classList.add('hidden'), 1400);
+  // === AUTH LOGIC ===
+  const authScreen = document.getElementById('auth-screen');
+  const authCells = document.querySelectorAll('.auth-cell');
+  const authKeypad = document.getElementById('auth-keypad');
+  let authCode = '';
+  let authLocked = false;
 
+  function updateAuthCells(){
+    authCells.forEach((c, i) => {
+      c.classList.toggle('filled', i < authCode.length);
+      c.classList.toggle('active', i === authCode.length && !authLocked);
+      // Очищаем содержимое
+      if(c._lastDigit !== authCode[i]){
+        c._lastDigit = authCode[i];
+        c.innerHTML = '';
+        if(authCode[i] !== undefined){
+          const span = document.createElement('span');
+          span.className = 'digit';
+          span.textContent = authCode[i];
+          c.appendChild(span);
+        }
+      }
+    });
+  }
+
+  function shakeCells(){
+    const cellsEl = document.getElementById('auth-cells');
+    cellsEl.classList.add('shake');
+    authCells.forEach(c => c.classList.add('error'));
+    setTimeout(() => {
+      cellsEl.classList.remove('shake');
+      authCells.forEach(c => c.classList.remove('error'));
+    }, 550);
+  }
+
+  function successCells(){
+    authCells.forEach(c => c.classList.add('success'));
+  }
+
+  function resetCells(){
+    authCode = '';
+    authCells.forEach(c => {
+      c.classList.remove('error', 'success', 'filled', 'active');
+      c.innerHTML = '';
+      c._lastDigit = undefined;
+    });
+    authLocked = false;
+    updateAuthCells();
+  }
+
+  function haptic(type){
+    try {
+      if(type === 'light') tg?.HapticFeedback?.impactOccurred('light');
+      else if(type === 'medium') tg?.HapticFeedback?.impactOccurred('medium');
+      else if(type === 'error') tg?.HapticFeedback?.notificationOccurred('error');
+      else if(type === 'success') tg?.HapticFeedback?.notificationOccurred('success');
+    } catch(e){}
+  }
+
+  function checkAuthCode(){
+    const code = authCode;
+    // 1) Админ
+    if(currentTgId === ADMIN_ID && code === ADMIN_CODE){
+      successCells();
+      haptic('success');
+      setTimeout(() => {
+        localStorage.setItem(AUTH_KEY, 'true');
+        localStorage.setItem(AUTH_ID_KEY, String(currentTgId || ADMIN_ID));
+        dismissAuth();
+      }, 650);
+      return;
+    }
+    // 2) Обычный код из URL или тестовый
+    const validCode = urlCode || TEST_CODE;
+    if(code === validCode){
+      successCells();
+      haptic('success');
+      setTimeout(() => {
+        localStorage.setItem(AUTH_KEY, 'true');
+        if(currentTgId) localStorage.setItem(AUTH_ID_KEY, String(currentTgId));
+        dismissAuth();
+      }, 650);
+      return;
+    }
+    // 3) Неверный
+    haptic('error');
+    shakeCells();
+    setTimeout(() => {
+      resetCells();
+    }, 550);
+  }
+
+  function dismissAuth(){
+    authScreen.classList.add('dismissing');
+    setTimeout(() => {
+      authScreen.classList.remove('open', 'dismissing');
+    }, 550);
+  }
+
+  function showAuth(){
+    authScreen.classList.add('open');
+    resetCells();
+    updateAuthCells();
+  }
+
+  function pressDigit(d){
+    if(authLocked) return;
+    if(authCode.length >= 6) return;
+    authCode += d;
+    haptic('light');
+    updateAuthCells();
+    if(authCode.length === 6){
+      authLocked = true;
+      setTimeout(() => checkAuthCode(), 150);
+    }
+  }
+
+  function pressBackspace(){
+    if(authLocked) return;
+    if(authCode.length === 0) return;
+    authCode = authCode.slice(0, -1);
+    haptic('light');
+    updateAuthCells();
+  }
+
+  // Keypad events
+  authKeypad.addEventListener('click', (e) => {
+    const key = e.target.closest('.auth-key');
+    if(!key) return;
+    if(key.id === 'auth-backspace'){ pressBackspace(); return; }
+    if(key.id === 'auth-get-code'){
+      haptic('medium');
+      if(tg?.openTelegramLink) tg.openTelegramLink(AUTH_BOT_URL); else window.open(AUTH_BOT_URL, '_blank');
+      return;
+    }
+    const d = key.dataset.digit;
+    if(d !== undefined){ pressDigit(d); }
+  });
+
+  // Bot link inside subtitle
+  document.getElementById('auth-bot-link').addEventListener('click', (e) => {
+    e.preventDefault();
+    if(tg?.openTelegramLink) tg.openTelegramLink(AUTH_BOT_URL); else window.open(AUTH_BOT_URL, '_blank');
+  });
+
+  // Инпуты с физической клавиатуры (десктоп)
+  document.addEventListener('keydown', (e) => {
+    if(!authScreen.classList.contains('open')) return;
+    if(e.key === 'Backspace'){ pressBackspace(); e.preventDefault(); }
+    else if(e.key === 'Enter'){
+      if(authCode.length === 6 && !authLocked){ authLocked = true; setTimeout(() => checkAuthCode(), 100); }
+    }
+    else if(/^[0-9]$/.test(e.key)){
+      pressDigit(e.key);
+    }
+  });
+
+  // === Jelly ===
   function attachJelly(el){
     if(!el || el._jellyAttached) return;
     el._jellyAttached = true;
@@ -1263,34 +1654,43 @@ body.solid-mode .nav-btn.active {
   }
   function attachAllJelly(){
     document.querySelectorAll('.liquid-lens').forEach(attachJelly);
-    document.querySelectorAll('.period-btn, .dev-btn, .promo-apply, .qr-btn, .toggle').forEach(attachJelly);
+    document.querySelectorAll('.period-btn, .dev-btn, .promo-apply, .qr-btn, .toggle, .auth-key').forEach(attachJelly);
   }
   attachAllJelly();
 
   const observer = new MutationObserver(() => scheduleUpdate(attachAllJelly));
   observer.observe(document.body, { childList: true, subtree: true });
 
-  function analyzeBrightness(img){
+  // === Wallpaper cache ===
+  let cachedWallpaperData = null;
+  let cachedWallpaperW = 60, cachedWallpaperH = 60;
+
+  function cacheWallpaperPixels(img){
     return new Promise((resolve) => {
       const c = document.createElement('canvas');
-      const ctx = c.getContext('2d');
-      c.width = 60; c.height = 60;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      c.width = cachedWallpaperW; c.height = cachedWallpaperH;
       const imgEl = new Image();
       imgEl.onload = () => {
-        ctx.drawImage(imgEl, 0, 0, 60, 60);
+        ctx.drawImage(imgEl, 0, 0, cachedWallpaperW, cachedWallpaperH);
         try {
-          const data = ctx.getImageData(0, 0, 60, 60).data;
-          let total = 0, count = 0;
-          for(let i=0; i<data.length; i+=4){
-            total += 0.299*data[i] + 0.587*data[i+1] + 0.114*data[i+2];
-            count++;
-          }
-          resolve(total / count);
-        } catch(e){ resolve(128); }
+          cachedWallpaperData = ctx.getImageData(0, 0, cachedWallpaperW, cachedWallpaperH).data;
+          resolve(true);
+        } catch(e){ cachedWallpaperData = null; resolve(false); }
       };
-      imgEl.onerror = () => resolve(128);
+      imgEl.onerror = () => { cachedWallpaperData = null; resolve(false); };
       imgEl.src = img;
     });
+  }
+
+  function getAverageBrightnessFromCache(){
+    if(!cachedWallpaperData) return 128;
+    let total = 0;
+    const data = cachedWallpaperData;
+    for(let i = 0; i < data.length; i += 4){
+      total += 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
+    }
+    return total / (data.length / 4);
   }
 
   function setAdaptiveText(darkText){
@@ -1308,6 +1708,7 @@ body.solid-mode .nav-btn.active {
     localStorage.removeItem('riskWallpaperAutoText');
     customWallpaper.classList.remove('active');
     customWallpaper.style.backgroundImage = '';
+    cachedWallpaperData = null;
     setAdaptiveText(false);
     showToast('Фон сброшен');
   });
@@ -1321,7 +1722,8 @@ body.solid-mode .nav-btn.active {
       try { localStorage.setItem('riskWallpaper', dataUrl); } catch(err){}
       customWallpaper.style.backgroundImage = 'url('+dataUrl+')';
       customWallpaper.classList.add('active');
-      const brightness = await analyzeBrightness(dataUrl);
+      const ok = await cacheWallpaperPixels(dataUrl);
+      const brightness = ok ? getAverageBrightnessFromCache() : 128;
       const darkText = brightness > 160;
       setAdaptiveText(darkText);
       try { localStorage.setItem('riskWallpaperAutoText', darkText ? '1' : '0'); } catch(err){}
@@ -1330,15 +1732,18 @@ body.solid-mode .nav-btn.active {
     reader.readAsDataURL(f);
   });
 
-  try {
-    const saved = localStorage.getItem('riskWallpaper');
-    if(saved){
-      customWallpaper.style.backgroundImage = 'url('+saved+')';
-      customWallpaper.classList.add('active');
-      const autoText = localStorage.getItem('riskWallpaperAutoText');
-      if(autoText === '1') setAdaptiveText(true);
-    }
-  } catch(e){}
+  (async function(){
+    try {
+      const saved = localStorage.getItem('riskWallpaper');
+      if(saved){
+        customWallpaper.style.backgroundImage = 'url('+saved+')';
+        customWallpaper.classList.add('active');
+        await cacheWallpaperPixels(saved);
+        const autoText = localStorage.getItem('riskWallpaperAutoText');
+        if(autoText === '1') setAdaptiveText(true);
+      }
+    } catch(e){}
+  })();
 
   document.getElementById('text-color-toggle').addEventListener('click', () => {
     setAdaptiveText(!isDarkText);
@@ -1441,7 +1846,7 @@ body.solid-mode .nav-btn.active {
   const navIndicator = document.getElementById('nav-indicator');
   const pages = ['home','tariffs','setup','bonuses','profile'];
   function switchPage(page){
-    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(p => p.classList.remove('active'));
     navBtns.forEach(b => b.classList.remove('active'));
     document.getElementById('page-' + page).classList.add('active');
     const idx = pages.indexOf(page);
@@ -1569,6 +1974,23 @@ body.solid-mode .nav-btn.active {
   }
   updateBalance();
 
+  let scrollThrottleTimer = 0;
+  const mainScroll = document.getElementById('main-scroll');
+  mainScroll.addEventListener('scroll', () => {
+    if(!cachedWallpaperData) return;
+    const now = performance.now();
+    if(now - scrollThrottleTimer < 120) return;
+    scrollThrottleTimer = now;
+    scheduleUpdate(() => {
+      const brightness = getAverageBrightnessFromCache();
+      const darkText = brightness > 160;
+      if(darkText !== isDarkText){
+        setAdaptiveText(darkText);
+      }
+    });
+  }, { passive: true });
+
+  // Slider
   const slider = document.getElementById('slider');
   const dots = document.querySelectorAll('.slider-dot');
   const slides = slider.querySelectorAll('.slide');
@@ -1612,6 +2034,18 @@ body.solid-mode .nav-btn.active {
     });
   });
   startAutoSlide();
+
+  // === Показ Auth после прелоадера ===
+  setTimeout(() => {
+    document.getElementById('preloader').classList.add('hidden');
+    // Если пользователь уже авторизован ранее — просто показываем приложение
+    if(isAlreadyAuth()){
+      // Всё готово, приложение уже видно
+      return;
+    }
+    // Иначе показываем экран кода
+    showAuth();
+  }, 1400);
 })();
 </script>
 </body>
