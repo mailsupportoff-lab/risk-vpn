@@ -1004,8 +1004,9 @@ body.solid-mode .nav-btn.active {
   border-radius: 16px;
   box-shadow: 0 8px 30px rgba(0,0,0,.35);
   box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center;
 }
-.qr-box img { width: 100%; height: 100%; display: block; }
+.qr-box img, .qr-box canvas { width: 100%; height: 100%; display: block; }
 .pay-method {
   padding: 15px;
   border-radius: 16px;
@@ -1044,6 +1045,9 @@ body.solid-mode .nav-btn.active {
   letter-spacing: -.2px;
   white-space: nowrap;
   will-change: transform, opacity;
+  max-width: 90vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 </style>
@@ -1261,7 +1265,7 @@ body.solid-mode .nav-btn.active {
       <div class="balance-label">Доступно для вывода</div>
       <div class="progress-bar"><div class="progress-fill" id="ref-progress" style="width:0%"></div></div>
       <div class="progress-text"><span id="ref-current">0 ₽</span><span>1000 ₽</span></div>
-      <button class="liquid-lens btn glow" id="withdraw-btn" style="margin-top:14px;">Вывести средства</button>
+      <button class="liquid-lens btn glow" id="withdraw-btn" style="margin-top:14px;" disabled>Вывести средства</button>
     </div>
     <div class="section-label">Ваша реферальная ссылка</div>
     <div class="liquid-lens ref-box">
@@ -1370,7 +1374,7 @@ body.solid-mode .nav-btn.active {
 <div class="modal-bg" id="qr-modal">
   <div class="modal-sheet">
     <div class="modal-title">QR-код подписки</div>
-    <div class="qr-box"><img id="qr-img" src="" alt="QR"></div>
+    <div class="qr-box" id="qr-box"><img id="qr-img" src="" alt="QR"></div>
     <button class="liquid-lens btn" id="qr-close" style="width:100%;">Закрыть</button>
   </div>
 </div>
@@ -1395,72 +1399,87 @@ body.solid-mode .nav-btn.active {
   const tg = window.Telegram?.WebApp;
   if(tg){ tg.ready(); tg.expand(); tg.setHeaderColor('#030305'); tg.setBackgroundColor('#030305'); }
 
-  const SUB_URL = new URLSearchParams(location.search).get('sub') || 'risk-vpn.ru';
-  document.getElementById('home-sub-url').textContent = SUB_URL;
+  // === CONFIG ===
+  const API_BASE = (() => {
+    // Если сайт открыт на том же домене, что и API — оставляем пусто.
+    // Для локальной разработки подставьте http://localhost:8080
+    const meta = document.querySelector('meta[name="api-base"]');
+    if(meta && meta.content) return meta.content.replace(/\/$/, '');
+    return '';
+  })();
+  const TOKEN_KEY = 'risk_vpn_token';
+  const AUTH_BOT_URL = 'https://t.me/risk_net_bot?start=code';
+  const SUPPORT_URL = 'https://t.me/risk_support_bot';
+  const MIN_WITHDRAW = 1000;
 
-  // === AUTH SESSION ===
-  const AUTH_KEY = 'risk_auth_verified';
-  const AUTH_ID_KEY = 'risk_auth_user_id';
-
-  function isAlreadyAuth(){
-    try {
-      if(localStorage.getItem(AUTH_KEY) !== 'true') return false;
-      const storedId = localStorage.getItem(AUTH_ID_KEY);
-      const currentTgId = tg?.initDataUnsafe?.user?.id || null;
-      if(storedId && currentTgId && String(storedId) !== String(currentTgId)) return false;
-      return true;
-    } catch(e){ return false; }
-  }
-
-  let activeSub = true;
+  // === STATE ===
+  let token = null;
+  let currentUser = null;       // данные /api/user/me
+  let subscription = null;
+  let referral = null;
+  let subUrl = '';
   let periodMonths = 1, periodPrice = 149, devices = 1, promoApplied = false;
   let selectedOs = 'ios', selectedApp = 'happ';
-  let balance = 0;
-  const maxBalance = 1000;
-  const refId = 'ref_' + Math.random().toString(36).substring(2,10);
-  const refLink = 'https://t.me/risk_net_bot?start=' + refId;
-  const SUPPORT_URL = 'https://t.me/risk_support_bot';
-  const AUTH_BOT_URL = 'https://t.me/risk_net_bot?start=get_code';
-
+  let activeSub = false;
   let glassEnabled = true;
   let isDarkText = false;
 
-  let rafPending = false;
   function scheduleUpdate(fn){
-    if(rafPending) return;
-    rafPending = true;
-    requestAnimationFrame(() => {
-      rafPending = false;
-      fn();
-    });
+    requestAnimationFrame(fn);
   }
 
-  const user = tg?.initDataUnsafe?.user;
-  function renderAvatar(){
-    const av = document.getElementById('avatar-btn');
-    const bigAv = document.getElementById('profile-avatar');
-    if(user){
-      document.getElementById('profile-name').textContent = ((user.first_name||'') + ' ' + (user.last_name||'')).trim() || 'Пользователь';
-      document.getElementById('profile-username').textContent = user.username ? '@' + user.username : '@user';
-      document.getElementById('profile-id').textContent = user.id;
-      if(user.photo_url){
-        av.innerHTML = '<img src="'+user.photo_url+'" alt="">';
-        bigAv.innerHTML = '<img src="'+user.photo_url+'" alt="">';
-      } else {
-        const initial = (user.first_name || 'U')[0].toUpperCase();
-        av.textContent = initial;
-        bigAv.textContent = initial;
-      }
+  function haptic(type){
+    try {
+      if(type === 'light') tg?.HapticFeedback?.impactOccurred('light');
+      else if(type === 'medium') tg?.HapticFeedback?.impactOccurred('medium');
+      else if(type === 'error') tg?.HapticFeedback?.notificationOccurred('error');
+      else if(type === 'success') tg?.HapticFeedback?.notificationOccurred('success');
+    } catch(e){}
+  }
+
+  function showToast(msg){
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._tid);
+    t._tid = setTimeout(() => t.classList.remove('show'), 2400);
+  }
+
+  // === API HELPERS ===
+  async function apiFetch(path, opts = {}){
+    const headers = Object.assign({ 'Accept': 'application/json' }, opts.headers || {});
+    if(opts.body && !(opts.body instanceof FormData)){
+      headers['Content-Type'] = 'application/json';
+      if(typeof opts.body !== 'string') opts.body = JSON.stringify(opts.body);
     }
+    if(token){
+      headers['Authorization'] = 'Bearer ' + token;
+    }
+    const url = API_BASE + path;
+    let resp;
+    try {
+      resp = await fetch(url, { ...opts, headers });
+    } catch(err){
+      throw new Error('Сеть недоступна. Проверьте подключение.');
+    }
+    let data = null;
+    try { data = await resp.json(); } catch(e){}
+    if(!resp.ok){
+      const msg = (data && (data.detail || data.message)) || ('Ошибка ' + resp.status);
+      const error = new Error(msg);
+      error.status = resp.status;
+      throw error;
+    }
+    return data;
   }
-  renderAvatar();
 
-  // === AUTH LOGIC ===
+  // === AUTH SCREEN ===
   const authScreen = document.getElementById('auth-screen');
   const authCells = document.querySelectorAll('.auth-cell');
   const authKeypad = document.getElementById('auth-keypad');
   let authCode = '';
   let authLocked = false;
+  let authBusy = false;
 
   function updateAuthCells(){
     authCells.forEach((c, i) => {
@@ -1489,9 +1508,7 @@ body.solid-mode .nav-btn.active {
     }, 550);
   }
 
-  function successCells(){
-    authCells.forEach(c => c.classList.add('success'));
-  }
+  function successCells(){ authCells.forEach(c => c.classList.add('success')); }
 
   function resetCells(){
     authCode = '';
@@ -1504,13 +1521,10 @@ body.solid-mode .nav-btn.active {
     updateAuthCells();
   }
 
-  function haptic(type){
-    try {
-      if(type === 'light') tg?.HapticFeedback?.impactOccurred('light');
-      else if(type === 'medium') tg?.HapticFeedback?.impactOccurred('medium');
-      else if(type === 'error') tg?.HapticFeedback?.notificationOccurred('error');
-      else if(type === 'success') tg?.HapticFeedback?.notificationOccurred('success');
-    } catch(e){}
+  function showAuth(){
+    authScreen.classList.add('open');
+    resetCells();
+    updateAuthCells();
   }
 
   function dismissAuth(){
@@ -1520,59 +1534,54 @@ body.solid-mode .nav-btn.active {
     }, 550);
   }
 
-  function showAuth(){
-    authScreen.classList.add('open');
-    resetCells();
-    updateAuthCells();
-  }
-
-  // === НОВАЯ ЛОГИКА ПРОВЕРКИ КОДА ===
-  function checkAuthCode(){
-    const urlParams = new URLSearchParams(window.location.search);
-    const expectedCode = urlParams.get('code');
-    const enteredCode = authCode.replace(/\D/g, '');
-
-    // Условия успешной авторизации (ХОТЯ БЫ ОДНО):
-    // 1) Универсальный мастер-код 777777 (всегда пускает, без привязки к ID)
-    // 2) Совпадает с кодом из URL ?code=
-    // 3) Если ?code= не передан — тестовый код 123456
-    const ok =
-      enteredCode === '777777' ||
-      (expectedCode && enteredCode === expectedCode.replace(/\D/g, '')) ||
-      (!expectedCode && enteredCode === '123456');
-
-    if(ok){
+  async function submitAuthCode(){
+    if(authBusy) return;
+    authBusy = true;
+    authLocked = true;
+    try {
+      const res = await apiFetch('/api/auth/verify', {
+        method: 'POST',
+        body: { code: authCode },
+        headers: { 'Authorization': '' }  // не шлём токен при верификации
+      });
+      token = res.token;
+      try { localStorage.setItem(TOKEN_KEY, token); } catch(e){}
       successCells();
       haptic('success');
-      setTimeout(() => {
-        try { localStorage.setItem(AUTH_KEY, 'true'); } catch(e){}
-        if(user?.id){ try { localStorage.setItem(AUTH_ID_KEY, String(user.id)); } catch(e){} }
+      setTimeout(async () => {
+        try {
+          await loadMe();
+        } catch(e){
+          showToast('Не удалось загрузить данные');
+        }
         dismissAuth();
-      }, 650);
-      return;
+      }, 550);
+    } catch(err){
+      haptic('error');
+      shakeCells();
+      setTimeout(() => {
+        resetCells();
+        authLocked = false;
+        authBusy = false;
+        if(err && err.message) showToast(err.message);
+      }, 550);
     }
-
-    haptic('error');
-    shakeCells();
-    setTimeout(() => {
-      resetCells();
-    }, 550);
   }
 
   function pressDigit(d){
-    if(authLocked) return;
+    if(authLocked || authBusy) return;
     if(authCode.length >= 6) return;
     authCode += d;
     haptic('light');
     updateAuthCells();
     if(authCode.length === 6){
       authLocked = true;
-      setTimeout(() => checkAuthCode(), 150);
+      setTimeout(() => submitAuthCode(), 120);
     }
   }
 
   function pressBackspace(){
-    if(authLocked) return;
+    if(authLocked || authBusy) return;
     if(authCode.length === 0) return;
     authCode = authCode.slice(0, -1);
     haptic('light');
@@ -1585,7 +1594,8 @@ body.solid-mode .nav-btn.active {
     if(key.id === 'auth-backspace'){ pressBackspace(); return; }
     if(key.id === 'auth-get-code'){
       haptic('medium');
-      if(tg?.openTelegramLink) tg.openTelegramLink(AUTH_BOT_URL); else window.open(AUTH_BOT_URL, '_blank');
+      if(tg?.openTelegramLink) tg.openTelegramLink(AUTH_BOT_URL);
+      else window.open(AUTH_BOT_URL, '_blank');
       return;
     }
     const d = key.dataset.digit;
@@ -1594,21 +1604,43 @@ body.solid-mode .nav-btn.active {
 
   document.getElementById('auth-bot-link').addEventListener('click', (e) => {
     e.preventDefault();
-    if(tg?.openTelegramLink) tg.openTelegramLink(AUTH_BOT_URL); else window.open(AUTH_BOT_URL, '_blank');
+    if(tg?.openTelegramLink) tg.openTelegramLink(AUTH_BOT_URL);
+    else window.open(AUTH_BOT_URL, '_blank');
   });
 
   document.addEventListener('keydown', (e) => {
     if(!authScreen.classList.contains('open')) return;
     if(e.key === 'Backspace'){ pressBackspace(); e.preventDefault(); }
     else if(e.key === 'Enter'){
-      if(authCode.length === 6 && !authLocked){ authLocked = true; setTimeout(() => checkAuthCode(), 100); }
+      if(authCode.length === 6 && !authLocked && !authBusy){
+        authLocked = true;
+        submitAuthCode();
+      }
     }
     else if(/^[0-9]$/.test(e.key)){
       pressDigit(e.key);
     }
   });
 
-  // === Jelly ===
+  // Paste из буфера (6 цифр)
+  document.addEventListener('paste', (e) => {
+    if(!authScreen.classList.contains('open')) return;
+    if(authLocked || authBusy) return;
+    const text = (e.clipboardData || window.clipboardData).getData('text') || '';
+    const digits = text.replace(/\D/g, '').slice(0, 6);
+    if(digits.length > 0){
+      e.preventDefault();
+      authCode = digits;
+      haptic('light');
+      updateAuthCells();
+      if(authCode.length === 6){
+        authLocked = true;
+        setTimeout(() => submitAuthCode(), 150);
+      }
+    }
+  });
+
+  // === JELLY ===
   function attachJelly(el){
     if(!el || el._jellyAttached) return;
     el._jellyAttached = true;
@@ -1620,10 +1652,7 @@ body.solid-mode .nav-btn.active {
         { transform: 'scale(0.95, 1.05) translateZ(0)', offset: 0.5 },
         { transform: 'scale(1.02, 0.98) translateZ(0)', offset: 0.75 },
         { transform: 'scale(1, 1) translateZ(0)' }
-      ], {
-        duration: 650,
-        easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
-      });
+      ], { duration: 650, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
     });
   }
   function attachAllJelly(){
@@ -1631,13 +1660,12 @@ body.solid-mode .nav-btn.active {
     document.querySelectorAll('.period-btn, .dev-btn, .promo-apply, .qr-btn, .toggle, .auth-key').forEach(attachJelly);
   }
   attachAllJelly();
+  new MutationObserver(() => scheduleUpdate(attachAllJelly))
+    .observe(document.body, { childList: true, subtree: true });
 
-  const observer = new MutationObserver(() => scheduleUpdate(attachAllJelly));
-  observer.observe(document.body, { childList: true, subtree: true });
-
-  // === Wallpaper cache ===
+  // === WALLPAPER / ADAPTIVE TEXT ===
   let cachedWallpaperData = null;
-  let cachedWallpaperW = 60, cachedWallpaperH = 60;
+  const cachedWallpaperW = 60, cachedWallpaperH = 60;
 
   function cacheWallpaperPixels(img){
     return new Promise((resolve) => {
@@ -1656,7 +1684,6 @@ body.solid-mode .nav-btn.active {
       imgEl.src = img;
     });
   }
-
   function getAverageBrightnessFromCache(){
     if(!cachedWallpaperData) return 128;
     let total = 0;
@@ -1666,7 +1693,6 @@ body.solid-mode .nav-btn.active {
     }
     return total / (data.length / 4);
   }
-
   function setAdaptiveText(darkText){
     isDarkText = darkText;
     document.body.classList.toggle('adaptive-dark-text', darkText);
@@ -1722,7 +1748,7 @@ body.solid-mode .nav-btn.active {
   document.getElementById('text-color-toggle').addEventListener('click', () => {
     setAdaptiveText(!isDarkText);
     try { localStorage.setItem('riskWallpaperAutoText', isDarkText ? '1' : '0'); } catch(e){}
-    tg?.HapticFeedback?.impactOccurred('light');
+    haptic('light');
   });
 
   const glassToggle = document.getElementById('glass-toggle');
@@ -1731,9 +1757,8 @@ body.solid-mode .nav-btn.active {
     glassToggle.classList.toggle('on', glassEnabled);
     document.body.classList.toggle('solid-mode', !glassEnabled);
     try { localStorage.setItem('riskGlassMode', glassEnabled ? '1' : '0'); } catch(e){}
-    tg?.HapticFeedback?.impactOccurred('light');
+    haptic('light');
   });
-
   try {
     const savedGlass = localStorage.getItem('riskGlassMode');
     if(savedGlass === '0'){
@@ -1743,93 +1768,225 @@ body.solid-mode .nav-btn.active {
     }
   } catch(e){}
 
+  // === UI: SUBSCRIPTION CARD ===
   const demoBtn = document.getElementById('demo-toggle');
+
   function updateSubUI(){
     const card = document.getElementById('sub-card');
     card.className = 'liquid-lens status-card ' + (activeSub ? 'active-sub' : 'expired-sub');
-    document.getElementById('days-val').textContent = activeSub ? '3' : '0';
-    document.getElementById('days-lbl').textContent = activeSub ? 'дня' : 'истекла';
-    document.getElementById('sub-badge').textContent = activeSub ? '● Подписка активна' : '● Подписка истекла';
-    document.getElementById('sub-title').textContent = activeSub ? 'Доступ открыт' : 'Доступ прекращён';
-    document.getElementById('sub-desc').textContent = activeSub ? 'VLESS Reality • Амстердам NL' : 'Продлите подписку, чтобы вернуть VPN';
-    document.getElementById('main-cta-text').textContent = activeSub ? 'Подключить в Happ' : 'Возобновить подписку';
-    demoBtn.textContent = activeSub ? '3 ДНЯ' : '0 ДНЕЙ';
-    demoBtn.classList.toggle('expired', !activeSub);
+
+    if(subscription && subscription.status === 'active' && subscription.days_left > 0){
+      activeSub = true;
+      const d = subscription.days_left;
+      document.getElementById('days-val').textContent = d;
+      document.getElementById('days-lbl').textContent = pluralizeDays(d);
+      document.getElementById('sub-badge').textContent = '● Подписка активна';
+      document.getElementById('sub-title').textContent = 'Доступ открыт';
+      const tariffName = subscription.tariff === 'premium' ? 'Премиум' : 'Базовый';
+      document.getElementById('sub-desc').textContent = 'VLESS Reality • ' + tariffName + ' • Амстердам NL';
+      document.getElementById('main-cta-text').textContent = 'Подключить в Happ';
+      demoBtn.textContent = d + ' ' + pluralizeDays(d).toUpperCase();
+      demoBtn.classList.remove('expired');
+      demoBtn.title = 'Подписка активна';
+    } else {
+      activeSub = false;
+      document.getElementById('days-val').textContent = '0';
+      document.getElementById('days-lbl').textContent = 'истекла';
+      document.getElementById('sub-badge').textContent = '● Подписка не активна';
+      document.getElementById('sub-title').textContent = 'Доступ прекращён';
+      document.getElementById('sub-desc').textContent = 'Активируйте 3 дня бесплатно или оформите подписку';
+      document.getElementById('main-cta-text').textContent = 'Получить 3 дня';
+      demoBtn.textContent = '3 ДНЯ';
+      demoBtn.classList.add('expired');
+      demoBtn.title = 'Активировать триал';
+    }
   }
-  demoBtn.addEventListener('click', () => {
-    activeSub = !activeSub;
-    updateSubUI();
-    tg?.HapticFeedback?.impactOccurred('medium');
+
+  function pluralizeDays(n){
+    const mod10 = n % 10;
+    const mod100 = n % 100;
+    if(mod10 === 1 && mod100 !== 11) return 'день';
+    if(mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return 'дня';
+    return 'дней';
+  }
+
+  // Кнопка «3 ДНЯ» / кнопка в карточке — активация триала или подключение
+  demoBtn.addEventListener('click', async () => {
+    haptic('medium');
+    if(activeSub){
+      // Уже активна — покажем тост
+      showToast('Подписка уже активна');
+      return;
+    }
+    try {
+      showToast('Активируем пробный период…');
+      await apiFetch('/api/trial/activate', { method: 'POST' });
+      await loadMe();
+      showToast('Пробный период на 3 дня активирован');
+      haptic('success');
+    } catch(err){
+      haptic('error');
+      showToast(err.message || 'Не удалось активировать триал');
+    }
   });
-  updateSubUI();
 
-  function showToast(msg){
-    const t = document.getElementById('toast');
-    t.textContent = msg;
-    t.classList.add('show');
-    clearTimeout(t._tid);
-    t._tid = setTimeout(() => t.classList.remove('show'), 1800);
+  // === SUB URL UTILS ===
+  function setSubUrl(url){
+    subUrl = url || '';
+    const el = document.getElementById('home-sub-url');
+    el.textContent = subUrl || 'Подписка не активна';
   }
 
-  function copy(text, btn){
+  function copyText(text, btn){
+    if(!text){ showToast('Нечего копировать'); return; }
     navigator.clipboard.writeText(text).then(() => {
-      if(btn){ const span = btn.querySelector('span') || btn; const orig = span.textContent; span.textContent = 'Скопировано ✓'; setTimeout(() => span.textContent = orig, 1500); }
+      if(btn){
+        const span = btn.querySelector('span') || btn;
+        const orig = span.textContent;
+        span.textContent = 'Скопировано ✓';
+        setTimeout(() => span.textContent = orig, 1500);
+      }
       showToast('Скопировано');
-      tg?.HapticFeedback?.impactOccurred('light');
-    }).catch(() => {});
+      haptic('light');
+    }).catch(() => {
+      // fallback
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('Скопировано'); }
+      catch(e){ showToast('Не удалось скопировать'); }
+      document.body.removeChild(ta);
+    });
   }
 
-  document.getElementById('copy-btn').addEventListener('click', function(){ copy(SUB_URL, this); });
-  document.getElementById('copy-id-btn').addEventListener('click', () => { if(user) copy(String(user.id), null); });
-  document.getElementById('copy-ref-btn').addEventListener('click', function(){ copy(refLink, this); });
+  document.getElementById('copy-btn').addEventListener('click', function(){ copyText(subUrl, this); });
+  document.getElementById('copy-id-btn').addEventListener('click', () => {
+    if(currentUser) copyText(String(currentUser.tg_id), null);
+  });
+  document.getElementById('copy-ref-btn').addEventListener('click', function(){
+    if(referral) copyText(referral.ref_link, this);
+  });
+
+  function openDeepLink(scheme, url, appName){
+    if(!url){
+      showToast('Сначала активируйте подписку');
+      return;
+    }
+    if(tg?.openLink){
+      tg.openLink(scheme + url);
+    } else {
+      window.location.href = scheme + url;
+    }
+    // Фолбэк: если приложение не установлено, через 1.5 сек предложим копию
+    setTimeout(() => {
+      copyText(url, null);
+      showToast('Если ' + appName + ' не открылся — ссылка скопирована');
+    }, 1500);
+  }
 
   document.getElementById('open-btn').addEventListener('click', () => {
-    tg?.HapticFeedback?.impactOccurred('medium');
-    setTimeout(() => { location.href = 'happ://add/' + SUB_URL; }, 200);
+    haptic('medium');
+    openDeepLink('happ://add/', subUrl, 'Happ');
   });
-  document.getElementById('main-cta').addEventListener('click', () => {
-    tg?.HapticFeedback?.impactOccurred('medium');
-    if(activeSub){ setTimeout(() => { location.href = 'happ://add/' + SUB_URL; }, 200); }
-    else { switchPage('tariffs'); }
+  document.getElementById('main-cta').addEventListener('click', async () => {
+    haptic('medium');
+    if(activeSub){
+      openDeepLink('happ://add/', subUrl, 'Happ');
+    } else {
+      // активируем триал
+      try {
+        showToast('Активируем пробный период…');
+        await apiFetch('/api/trial/activate', { method: 'POST' });
+        await loadMe();
+        showToast('Пробный период на 3 дня активирован');
+        haptic('success');
+      } catch(err){
+        haptic('error');
+        showToast(err.message || 'Не удалось активировать триал');
+        switchPage('tariffs');
+      }
+    }
   });
   document.getElementById('incy-tile').addEventListener('click', () => {
-    tg?.HapticFeedback?.impactOccurred('light');
-    setTimeout(() => { location.href = 'incy://import/' + SUB_URL; }, 200);
+    haptic('light');
+    openDeepLink('incy://import/', subUrl, 'INCY');
   });
   document.getElementById('support-tile').addEventListener('click', () => openSupport());
-  document.getElementById('withdraw-btn').addEventListener('click', () => openSupport());
 
+  // === QR MODAL (реальный QR из sub_url) ===
   document.getElementById('qr-btn').addEventListener('click', () => {
-    document.getElementById('qr-img').src = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(SUB_URL);
+    if(!subUrl){ showToast('Сначала активируйте подписку'); return; }
+    const box = document.getElementById('qr-box');
+    box.innerHTML = '';
+    // Используем CDN-сервис QR (работает без библиотек)
+    const img = document.createElement('img');
+    img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=400x400&margin=0&data=' + encodeURIComponent(subUrl);
+    img.alt = 'QR';
+    img.onerror = () => {
+      // Резерв: текстом
+      box.innerHTML = '<div style="color:#000;font-size:10px;word-break:break-all;padding:8px;">' + subUrl + '</div>';
+    };
+    box.appendChild(img);
     document.getElementById('qr-modal').classList.add('open');
-    tg?.HapticFeedback?.impactOccurred('light');
+    haptic('light');
   });
   document.getElementById('qr-close').addEventListener('click', () => document.getElementById('qr-modal').classList.remove('open'));
   document.getElementById('qr-modal').addEventListener('click', function(e){ if(e.target === this) this.classList.remove('open'); });
 
+  // === REFERRAL SECTION ===
   document.getElementById('share-ref-btn').addEventListener('click', () => {
-    tg?.HapticFeedback?.impactOccurred('light');
-    const url = 'https://t.me/share/url?url=' + encodeURIComponent(refLink) + '&text=' + encodeURIComponent('Держи быстрый VPN без тормозов: Risk VPN');
+    haptic('light');
+    if(!referral || !referral.ref_link){ showToast('Ссылка недоступна'); return; }
+    const url = 'https://t.me/share/url?url=' + encodeURIComponent(referral.ref_link) +
+                '&text=' + encodeURIComponent('Держи быстрый VPN без тормозов: Risk VPN');
     if(tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
   });
-  document.getElementById('ref-link').textContent = refLink;
 
+  document.getElementById('withdraw-btn').addEventListener('click', async () => {
+    if(!referral) return;
+    if(referral.available_balance < MIN_WITHDRAW){
+      showToast('Минимум для вывода: ' + MIN_WITHDRAW + ' ₽');
+      return;
+    }
+    haptic('medium');
+    // Спросим реквизиты через простой prompt (веб-панель не имеет полноценной формы)
+    const details = window.prompt('Введите реквизиты (карта / СБП / кошелёк):', '');
+    if(!details || !details.trim()) return;
+    try {
+      showToast('Отправляем заявку…');
+      await apiFetch('/api/referral/withdraw', {
+        method: 'POST',
+        body: { amount: referral.available_balance, details: details.trim(), method: 'manual' }
+      });
+      showToast('Заявка отправлена. Скоро с вами свяжутся.');
+      haptic('success');
+      await loadMe();
+    } catch(err){
+      haptic('error');
+      showToast(err.message || 'Не удалось отправить заявку');
+    }
+  });
+
+  // === PROFILE ===
   document.getElementById('avatar-btn').addEventListener('click', () => switchPage('profile'));
 
+  // === NAVIGATION ===
   const navBtns = document.querySelectorAll('.nav-btn');
   const navIndicator = document.getElementById('nav-indicator');
   const pages = ['home','tariffs','setup','bonuses','profile'];
+
   function switchPage(page){
     document.querySelectorAll('.view').forEach(p => p.classList.remove('active'));
     navBtns.forEach(b => b.classList.remove('active'));
-    document.getElementById('page-' + page).classList.add('active');
+    const target = document.getElementById('page-' + page);
+    if(target) target.classList.add('active');
     const idx = pages.indexOf(page);
     const btn = navBtns[idx];
     if(btn) btn.classList.add('active');
     if(navIndicator && idx >= 0){
       navIndicator.style.transform = 'translateX(' + (idx * 50) + 'px) translateZ(0)';
     }
-    tg?.HapticFeedback?.impactOccurred('light');
+    haptic('light');
   }
   navBtns.forEach((btn, i) => {
     btn.addEventListener('click', () => {
@@ -1838,10 +1995,13 @@ body.solid-mode .nav-btn.active {
     });
   });
 
+  // === TARIFFS / CALC ===
   function recalcTotal(){
     const base = periodPrice;
-    const devMultiplier = 1 + (devices - 1) * 0.4;
-    let total = Math.round(base * devMultiplier);
+    // Доп. устройство = +50 ₽ за каждый месяц
+    const extraDevices = Math.max(0, devices - 1);
+    const deviceExtra = extraDevices * 50 * periodMonths;
+    let total = base + deviceExtra;
     if(promoApplied) total = Math.round(total * 0.8);
     document.getElementById('total-price').textContent = total + ' ₽';
   }
@@ -1852,7 +2012,7 @@ body.solid-mode .nav-btn.active {
       periodMonths = parseInt(btn.dataset.months);
       periodPrice = parseInt(btn.dataset.price);
       recalcTotal();
-      tg?.HapticFeedback?.impactOccurred('light');
+      haptic('light');
     });
   });
   document.getElementById('dev-minus').addEventListener('click', () => {
@@ -1871,13 +2031,14 @@ body.solid-mode .nav-btn.active {
       promoApplied = false;
     }
     recalcTotal();
-    tg?.HapticFeedback?.impactOccurred('light');
+    haptic('light');
   });
   recalcTotal();
 
+  // === PAYMENT ===
   document.getElementById('pay-btn').addEventListener('click', () => {
     document.getElementById('pay-modal').classList.add('open');
-    tg?.HapticFeedback?.impactOccurred('light');
+    haptic('light');
   });
   document.getElementById('pay-close').addEventListener('click', () => document.getElementById('pay-modal').classList.remove('open'));
   document.getElementById('pay-modal').addEventListener('click', function(e){ if(e.target === this) this.classList.remove('open'); });
@@ -1885,26 +2046,51 @@ body.solid-mode .nav-btn.active {
     m.addEventListener('click', () => {
       document.querySelectorAll('.pay-method').forEach(x => x.classList.remove('selected'));
       m.classList.add('selected');
-      tg?.HapticFeedback?.impactOccurred('light');
+      haptic('light');
     });
   });
-  document.getElementById('pay-confirm').addEventListener('click', () => {
+
+  document.getElementById('pay-confirm').addEventListener('click', async () => {
     const method = document.querySelector('.pay-method.selected')?.dataset.method || 'sbp';
-    const total = document.getElementById('total-price').textContent;
-    if(tg?.sendData){
-      tg.sendData(JSON.stringify({ action: 'pay', method, total, periodMonths, devices, promoApplied, sub: SUB_URL }));
+    if(method !== 'stars'){
+      showToast('В тестовом режиме доступна оплата только через Telegram Stars');
+      return;
     }
-    document.getElementById('pay-modal').classList.remove('open');
-    showToast('Заявка на оплату отправлена');
-    tg?.HapticFeedback?.impactOccurred('medium');
+    haptic('medium');
+    try {
+      showToast('Создаём счёт…');
+      const res = await apiFetch('/api/payment/create-stars-link', {
+        method: 'POST',
+        body: { months: periodMonths, devices: devices, tariff: 'basic' }
+      });
+      if(res && res.invoice_url){
+        document.getElementById('pay-modal').classList.remove('open');
+        if(tg?.openLink){
+          tg.openLink(res.invoice_url);
+        } else {
+          window.open(res.invoice_url, '_blank');
+        }
+        showToast('Открываем Telegram для оплаты…');
+        // Вернёмся — перечитаем статус
+        setTimeout(async () => {
+          try { await loadMe(); } catch(e){}
+        }, 5000);
+      } else {
+        showToast('Не удалось создать счёт');
+      }
+    } catch(err){
+      haptic('error');
+      showToast(err.message || 'Ошибка создания счёта');
+    }
   });
 
+  // === SETUP ===
   document.querySelectorAll('.os-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.os-btn').forEach(b => b.classList.remove('selected'));
       btn.classList.add('selected');
       selectedOs = btn.dataset.os;
-      tg?.HapticFeedback?.impactOccurred('light');
+      haptic('light');
     });
   });
   document.querySelectorAll('.app-btn').forEach(btn => {
@@ -1912,9 +2098,10 @@ body.solid-mode .nav-btn.active {
       document.querySelectorAll('.app-btn').forEach(b => b.classList.remove('selected'));
       btn.classList.add('selected');
       selectedApp = btn.dataset.app;
-      tg?.HapticFeedback?.impactOccurred('light');
+      haptic('light');
     });
   });
+
   document.getElementById('download-btn').addEventListener('click', () => {
     const urls = {
       ios: 'https://apps.apple.com/app/happ-proxy-utility/id6504287215',
@@ -1925,46 +2112,23 @@ body.solid-mode .nav-btn.active {
     const url = urls[selectedOs] || urls.ios;
     if(tg?.openLink) tg.openLink(url); else window.open(url, '_blank');
   });
+
   document.getElementById('import-btn').addEventListener('click', () => {
+    haptic('medium');
     const schemes = { happ: 'happ://add/', incy: 'incy://import/', hiddify: 'hiddify://import/' };
     const scheme = schemes[selectedApp] || schemes.happ;
-    tg?.HapticFeedback?.impactOccurred('medium');
-    setTimeout(() => { location.href = scheme + SUB_URL; }, 200);
+    openDeepLink(scheme, subUrl, selectedApp.toUpperCase());
   });
 
+  // === MENU ===
   document.getElementById('menu-renew').addEventListener('click', () => switchPage('tariffs'));
   document.getElementById('menu-support').addEventListener('click', () => openSupport());
   function openSupport(){
-    tg?.HapticFeedback?.impactOccurred('light');
+    haptic('light');
     if(tg?.openTelegramLink) tg.openTelegramLink(SUPPORT_URL); else window.open(SUPPORT_URL, '_blank');
   }
 
-  function updateBalance(){
-    document.getElementById('ref-balance').textContent = balance + ' ₽';
-    document.getElementById('ref-current').textContent = balance + ' ₽';
-    document.getElementById('stat-earned').textContent = balance + ' ₽';
-    const pct = Math.min(100, (balance / maxBalance) * 100);
-    document.getElementById('ref-progress').style.width = pct + '%';
-  }
-  updateBalance();
-
-  let scrollThrottleTimer = 0;
-  const mainScroll = document.getElementById('main-scroll');
-  mainScroll.addEventListener('scroll', () => {
-    if(!cachedWallpaperData) return;
-    const now = performance.now();
-    if(now - scrollThrottleTimer < 120) return;
-    scrollThrottleTimer = now;
-    scheduleUpdate(() => {
-      const brightness = getAverageBrightnessFromCache();
-      const darkText = brightness > 160;
-      if(darkText !== isDarkText){
-        setAdaptiveText(darkText);
-      }
-    });
-  }, { passive: true });
-
-  // Slider
+  // === SLIDER ===
   const slider = document.getElementById('slider');
   const dots = document.querySelectorAll('.slider-dot');
   const slides = slider.querySelectorAll('.slide');
@@ -1999,7 +2163,7 @@ body.solid-mode .nav-btn.active {
   slides.forEach(slide => {
     slide.addEventListener('click', () => {
       const link = slide.dataset.link;
-      tg?.HapticFeedback?.impactOccurred('light');
+      haptic('light');
       if(link === 'tariffs'){ switchPage('tariffs'); }
       else if(link === 'bonuses'){ switchPage('bonuses'); }
       else if(link && link.startsWith('http')){
@@ -2009,14 +2173,114 @@ body.solid-mode .nav-btn.active {
   });
   startAutoSlide();
 
-  // === Показ Auth после прелоадера ===
-  setTimeout(() => {
-    document.getElementById('preloader').classList.add('hidden');
-    if(isAlreadyAuth()){
-      return;
+  // === SCROLL ADAPTIVE TEXT ===
+  let scrollThrottleTimer = 0;
+  const mainScroll = document.getElementById('main-scroll');
+  mainScroll.addEventListener('scroll', () => {
+    if(!cachedWallpaperData) return;
+    const now = performance.now();
+    if(now - scrollThrottleTimer < 120) return;
+    scrollThrottleTimer = now;
+    scheduleUpdate(() => {
+      const brightness = getAverageBrightnessFromCache();
+      const darkText = brightness > 160;
+      if(darkText !== isDarkText) setAdaptiveText(darkText);
+    });
+  }, { passive: true });
+
+  // === LOAD ME + RENDER PROFILE ===
+  async function loadMe(){
+    const data = await apiFetch('/api/user/me');
+    currentUser = data;
+    subscription = data.subscription || null;
+    referral = data.referral || null;
+
+    if(subscription && subscription.sub_url){
+      setSubUrl(subscription.sub_url);
+    } else {
+      setSubUrl('');
     }
-    showAuth();
-  }, 1400);
+
+    renderProfile();
+    renderReferral();
+    updateSubUI();
+  }
+
+  function renderProfile(){
+    if(!currentUser) return;
+    const u = currentUser;
+    const av = document.getElementById('avatar-btn');
+    const bigAv = document.getElementById('profile-avatar');
+
+    const initial = ((u.full_name || u.username || 'U') || 'U')[0].toUpperCase();
+    if(u.username){
+      document.getElementById('profile-name').textContent = u.full_name || u.username;
+      document.getElementById('profile-username').textContent = '@' + u.username;
+    } else {
+      document.getElementById('profile-name').textContent = u.full_name || 'Пользователь';
+      document.getElementById('profile-username').textContent = '—';
+    }
+    document.getElementById('profile-id').textContent = u.tg_id || '—';
+
+    // Аватарка из Telegram WebApp, если доступна
+    const tgUser = tg?.initDataUnsafe?.user;
+    if(tgUser?.photo_url){
+      av.innerHTML = '<img src="'+tgUser.photo_url+'" alt="">';
+      bigAv.innerHTML = '<img src="'+tgUser.photo_url+'" alt="">';
+    } else {
+      av.textContent = initial;
+      bigAv.textContent = initial;
+    }
+  }
+
+  function renderReferral(){
+    if(!referral) return;
+    const r = referral;
+    document.getElementById('stat-invited').textContent = r.invited_count;
+    document.getElementById('stat-earned').textContent = r.earned_total + ' ₽';
+    document.getElementById('ref-balance').textContent = r.available_balance + ' ₽';
+    document.getElementById('ref-current').textContent = r.available_balance + ' ₽';
+    document.getElementById('ref-link').textContent = r.ref_link;
+    const pct = Math.min(100, (r.available_balance / MIN_WITHDRAW) * 100);
+    document.getElementById('ref-progress').style.width = pct + '%';
+
+    const wbtn = document.getElementById('withdraw-btn');
+    if(r.available_balance >= MIN_WITHDRAW){
+      wbtn.disabled = false;
+      wbtn.style.opacity = '1';
+      wbtn.style.pointerEvents = 'auto';
+    } else {
+      wbtn.disabled = true;
+      wbtn.style.opacity = '0.45';
+      wbtn.style.pointerEvents = 'none';
+    }
+  }
+
+  // === BOOT ===
+  async function boot(){
+    // Прелоадер
+    setTimeout(() => {
+      document.getElementById('preloader').classList.add('hidden');
+    }, 1000);
+
+    try { token = localStorage.getItem(TOKEN_KEY); } catch(e){ token = null; }
+
+    if(token){
+      try {
+        await loadMe();
+        // Успешно — экран кабинета уже показан
+        return;
+      } catch(err){
+        // Токен протух / неверный — чистим и просим код
+        token = null;
+        try { localStorage.removeItem(TOKEN_KEY); } catch(e){}
+      }
+    }
+    // Нет токена — показываем экран кода
+    setTimeout(() => showAuth(), 1100);
+  }
+
+  boot();
 })();
 </script>
 </body>
